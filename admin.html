@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Task Flex — Admin Panel</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hind Siliguri", sans-serif; }
+    body { background: #0f172a; color: #f8fafc; padding: 14px; max-width: 660px; margin: 0 auto; }
+    .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 8px; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+    input { width: 100%; background: #0f172a; border: 1px solid #334155; color: #f8fafc; border-radius: 10px; padding: 9px 10px; margin-bottom: 8px; font-size: 13px; }
+    .btn { background: #10b981; color: #052e16; border: none; border-radius: 9px; padding: 8px 12px; font-size: 12px; font-weight: 800; cursor: pointer; }
+    .btn-red { background: #ef4444; color: #fff; }
+    .btn-ghost { background: #334155; color: #f8fafc; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .muted { font-size: 12px; color: #94a3b8; margin-top: 3px; }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <div>
+      <h2>Task Flex Admin</h2>
+      <div class="muted">Free Mode • Join Gate লিংক, ব্যালেন্স, টাস্ক ও প্রুফ কন্ট্রোল</div>
+    </div>
+    <div style="display:flex;gap:6px;">
+      <a href="../public/index.html" style="text-decoration:none;"><button class="btn btn-ghost">📱 App দেখুন</button></a>
+      <button class="btn btn-red" onclick="resetStore()">রিসেট</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-bottom:8px;">গ্রুপ ও চ্যানেল Join Gate সেটিংস</h3>
+    <input id="admChUrl" placeholder="চ্যানেল লিংক (https://t.me/...)" />
+    <input id="admGrUrl" placeholder="গ্রুপ লিংক (https://t.me/...)" />
+    <button class="btn" onclick="saveGateLinks()">লিংক সেভ করুন</button>
+    <button class="btn btn-ghost" style="margin-left:6px;" onclick="resetGate()">Gate আবার চালু করুন</button>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-bottom:8px;">ইউজার ও ব্যালেন্স কন্ট্রোল</h3>
+    <input id="admName" placeholder="ইউজার নাম" />
+    <input id="admMainBal" type="number" step="0.01" placeholder="Main Balance (৳)" />
+    <input id="admGen1Ref" type="number" placeholder="Gen 1 Refer সংখ্যা" />
+    <button class="btn" onclick="saveUser()">ইউজার তথ্য সেভ করুন</button>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-bottom:8px;">নতুন Daily Task যোগ করুন</h3>
+    <input id="newTaskTitle" placeholder="টাস্কের নাম" />
+    <input id="newTaskReward" type="number" step="0.01" placeholder="রিওয়ার্ড (৳)" />
+    <button class="btn" onclick="addDailyTask()">+ যোগ করুন</button>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-bottom:8px;">জমা দেওয়া প্রুফসমূহ</h3>
+    <div id="admSubs"></div>
+  </div>
+
+  <script src="../public/store.js"></script>
+  <script>
+    function resetStore() { TaskFlexStore.reset(); renderAdm(); alert("রিসেট হয়েছে!"); }
+    function saveGateLinks() {
+      const db = TaskFlexStore.load();
+      db.settings.channelUrl = document.getElementById("admChUrl").value.trim() || db.settings.channelUrl;
+      db.settings.groupUrl = document.getElementById("admGrUrl").value.trim() || db.settings.groupUrl;
+      TaskFlexStore.save(db); renderAdm(); alert("লিংক সেভ হয়েছে!");
+    }
+    function resetGate() {
+      const db = TaskFlexStore.load();
+      db.user.channelVerified = false;
+      TaskFlexStore.save(db); alert("Entry Join Gate আবার সক্রিয় করা হয়েছে!");
+    }
+    function saveUser() {
+      const db = TaskFlexStore.load();
+      db.user.name = document.getElementById("admName").value.trim() || db.user.name;
+      db.balances.main = Number(document.getElementById("admMainBal").value) || 0;
+      db.referrals.gen1Count = Number(document.getElementById("admGen1Ref").value) || 0;
+      TaskFlexStore.save(db); renderAdm(); alert("সেভ হয়েছে!");
+    }
+    function addDailyTask() {
+      const title = document.getElementById("newTaskTitle").value.trim();
+      const reward = Number(document.getElementById("newTaskReward").value);
+      if (!title || !reward) return alert("নাম ও রিওয়ার্ড দিন!");
+      const db = TaskFlexStore.load();
+      db.dailyTasks.push({ id: Date.now(), title, reward, desc: "নির্দেশনা অনুযায়ী ডেইলি টাস্ক সম্পন্ন করে প্রুফ দিন।" });
+      TaskFlexStore.save(db);
+      document.getElementById("newTaskTitle").value = "";
+      document.getElementById("newTaskReward").value = "";
+      renderAdm();
+    }
+    function decide(id, st) {
+      const db = TaskFlexStore.load();
+      const s = db.submissions.find(x => x.id === id);
+      if (!s || s.status !== "pending") return;
+      s.status = st;
+      if (st === "approved") {
+        db.balances.main += Number(s.reward || 0);
+        db.balances.job += Number(s.reward || 0);
+        db.balances.totalIncome += Number(s.reward || 0);
+      }
+      TaskFlexStore.save(db); renderAdm();
+    }
+    function renderAdm() {
+      const db = TaskFlexStore.load();
+      document.getElementById("admChUrl").value = db.settings.channelUrl;
+      document.getElementById("admGrUrl").value = db.settings.groupUrl;
+      document.getElementById("admName").value = db.user.name;
+      document.getElementById("admMainBal").value = db.balances.main;
+      document.getElementById("admGen1Ref").value = db.referrals.gen1Count;
+      document.getElementById("admSubs").innerHTML = db.submissions.length
+        ? db.submissions.map(s => `<div style="border-top:1px solid #334155;padding:8px 0;" class="row"><div><b>${s.title}</b> (+৳${s.reward.toFixed(2)})<div class="muted">প্রুফ: ${s.proof} • ${s.status}</div></div>${s.status === "pending" ? `<div><button class="btn" onclick="decide(${s.id},'approved')">Approve</button> <button class="btn btn-red" onclick="decide(${s.id},'rejected')">Reject</button></div>` : ""}</div>`).join("")
+        : `<div class="muted">এখনো কোনো প্রুফ জমা পড়েনি।</div>`;
+    }
+    renderAdm();
+  </script>
+</body>
+</html>
