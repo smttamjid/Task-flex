@@ -123,8 +123,10 @@ const TaskFlexStore = {
         return d;
       }
       const parsed = JSON.parse(raw);
-      parsed.user = { ...this.defaults().user, ...(parsed.user || {}) };
-      parsed.settings = { ...this.defaults().settings, ...(parsed.settings || {}) };
+      const defs = this.defaults();
+      parsed.user = { ...defs.user, ...(parsed.user || {}) };
+      parsed.settings = { ...defs.settings, ...(parsed.settings || {}) };
+      parsed.balances = { ...defs.balances, ...(parsed.balances || {}) };
       parsed.user.refLink = this.buildRefLink(parsed.user.tgId);
       return parsed;
     } catch (e) {
