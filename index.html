@@ -26,7 +26,6 @@
     }
     .app-wrap { max-width: 480px; margin: 0 auto; }
 
-    /* Group / Channel Join Gate Overlay on Entry */
     .gate-overlay {
       position: fixed;
       inset: 0;
@@ -112,7 +111,6 @@
       cursor: not-allowed;
     }
 
-    /* Top Village Hero Banner */
     .hero-banner {
       position: relative;
       height: 122px;
@@ -154,8 +152,6 @@
     }
 
     .content { padding: 12px; }
-
-    /* Free Member Status Strip */
     .free-strip {
       background: var(--surface);
       border: 1px solid #bbf7d0;
@@ -169,8 +165,6 @@
       font-weight: 800;
       color: var(--green-dark);
     }
-
-    /* Notice Ticker */
     .notice-row { display: flex; align-items: center; gap: 9px; margin-bottom: 12px; }
     .notice-pill {
       background: var(--green); color: #fff; padding: 8px 13px; border-radius: 999px;
@@ -184,7 +178,6 @@
     .marquee-txt { display: inline-block; padding-left: 100%; animation: marqueeAnim 15s linear infinite; }
     @keyframes marqueeAnim { 0% { transform: translateX(0); } 100% { transform: translateX(-100%); } }
 
-    /* Quick Actions Panel */
     .panel-card {
       background: var(--surface); border: 1px solid #e7edf2; border-radius: 20px;
       padding: 14px; margin-bottom: 12px; box-shadow: 0 3px 12px rgba(15,23,42,0.04);
@@ -208,7 +201,6 @@
     .tile-icon { width: 44px; height: 44px; margin: 0 auto 7px; display: grid; place-items: center; font-size: 26px; }
     .tile-text { font-size: 12.5px; font-weight: 700; color: #1f2937; line-height: 1.25; }
 
-    /* Referral Box on Home */
     .ref-card {
       background: var(--surface); border: 1px solid #e7edf2; border-radius: 20px;
       padding: 14px; margin-bottom: 12px;
@@ -223,7 +215,6 @@
       background: var(--green); color: #fff; font-size: 13px; font-weight: 800; cursor: pointer;
     }
 
-    /* Inner Views */
     .view { display: none; }
     .view.active { display: block; }
     .sec-bar {
@@ -250,7 +241,6 @@
     .slot-track { height: 7px; background: #e5e7eb; border-radius: 999px; overflow: hidden; margin: 7px 0; }
     .slot-fill { height: 100%; background: var(--green); }
 
-    /* Wallet & Team Grids */
     .wallet-hero {
       background: var(--green); color: #fff; border-radius: 18px; padding: 16px; margin-bottom: 12px;
     }
@@ -266,7 +256,6 @@
     .info-row { display: flex; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid #f1f5f9; font-size: 13px; }
     .info-row:last-child { border-bottom: none; }
 
-    /* Floating Support Button */
     .fab-wa {
       position: fixed; right: 14px; bottom: 82px; width: 50px; height: 50px;
       border-radius: 50%; background: #22c55e; color: #fff; border: 3px solid #ffffff;
@@ -274,7 +263,6 @@
       font-size: 24px; cursor: pointer; z-index: 35;
     }
 
-    /* Bottom Navigation Bar */
     .bottom-nav {
       position: fixed; left: 0; right: 0; bottom: 0; height: 66px;
       background: var(--green); border-top-left-radius: 22px; border-top-right-radius: 22px;
@@ -296,7 +284,6 @@
     }
     .home-fab-lbl { color: #fff; font-size: 10px; font-weight: 800; margin-top: 2px; }
 
-    /* Modal & Toast */
     .overlay {
       position: fixed; inset: 0; background: rgba(15,23,42,0.72); display: none;
       place-items: center; padding: 16px; z-index: 100;
@@ -316,7 +303,6 @@
 </head>
 <body>
 
-  <!-- Mandatory Server-Side Group / Channel Join Verification Gate -->
   <div id="joinGate" class="gate-overlay hidden">
     <div class="gate-card">
       <div class="gate-badge">🔒 Join Verification Required</div>
@@ -372,7 +358,6 @@
     </header>
 
     <main class="content">
-      <!-- HOME VIEW -->
       <section id="view-home" class="view active">
         <div class="free-strip">
           <span>✅ Free Member Access</span>
@@ -442,7 +427,6 @@
         </div>
       </section>
 
-      <!-- TASKS VIEW -->
       <section id="view-tasks" class="view">
         <div class="sec-bar">
           <div class="sec-title">📋 কাজের তালিকা</div>
@@ -451,7 +435,6 @@
         <div id="dailyTaskList"></div>
       </section>
 
-      <!-- MICRO JOBS VIEW -->
       <section id="view-micro" class="view">
         <div class="sec-bar">
           <div class="sec-title">💼 Micro Jobs</div>
@@ -460,7 +443,6 @@
         <div id="microJobList"></div>
       </section>
 
-      <!-- SOCIAL TASKS VIEW -->
       <section id="view-social" class="view">
         <div class="item-card">
           <div style="font-weight:800;font-size:15px;">🔗 Social Tasks</div>
@@ -469,7 +451,6 @@
         <div id="socialTaskList"></div>
       </section>
 
-      <!-- TYPING / GENERAL TASK VIEW -->
       <section id="view-general" class="view">
         <div class="item-card">
           <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -482,7 +463,6 @@
         </div>
       </section>
 
-      <!-- TEAM VIEW -->
       <section id="view-team" class="view">
         <div class="item-card">
           <div style="font-weight:800;font-size:15px;margin-bottom:8px;">👥 মাই টিম (৩ জেনারেশন রেফারেলে)</div>
@@ -517,7 +497,6 @@
         </div>
       </section>
 
-      <!-- WALLET VIEW -->
       <section id="view-wallet" class="view">
         <div class="wallet-hero">
           <div style="font-size:12px;opacity:0.9;">মোট ব্যালেন্স</div>
@@ -544,7 +523,6 @@
         </div>
       </section>
 
-      <!-- PROFILE VIEW -->
       <section id="view-profile" class="view">
         <div class="item-card" style="text-align:center;">
           <div class="avatar-ring" style="margin:0 auto 8px;" id="pAvatar">TB</div>
@@ -806,6 +784,7 @@
       const chats = getRequiredChats(db.settings);
       const chatIds = chats.map(c => c.chatId).filter(Boolean);
       const userId = getActiveUserId(db);
+      const initData = String(tgWebApp?.initData || "").trim();
 
       if (chats.length === 0 || chatIds.length === 0) {
         gate?.classList.add("hidden");
@@ -824,7 +803,7 @@
         const res = await fetch("/api/verify-join", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ userId, chatIds })
+          body: JSON.stringify({ userId, initData, chatIds })
         });
         const data = await res.json();
 
@@ -842,8 +821,11 @@
           renderGateLinks(chats, data?.results || []);
           gate?.classList.remove("hidden");
           if (statusEl) {
+            const firstErr = (data?.results || []).find(r => r && r.description)?.description;
             statusEl.className = "gate-status error";
-            statusEl.textContent = "❌ সবকটি গ্রুপ/চ্যানেলে জয়েন পাওয়া যায়নি। লাল চিহ্নিতগুলোতে জয়েন করে আবার Verify চাপুন।";
+            statusEl.textContent = firstErr
+              ? `❌ ${firstErr}`
+              : "❌ সবকটি গ্রুপ/চ্যানেলে জয়েন পাওয়া যায়নি। লাল চিহ্নিতগুলোতে জয়েন করে আবার Verify চাপুন।";
           }
           if (isManualClick) toast("সবকটি গ্রুপে এখনো জয়েন করেননি!");
         }
