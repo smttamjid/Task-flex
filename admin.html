@@ -15,26 +15,36 @@
     .btn-ghost { background: #334155; color: #f8fafc; }
     .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
     .muted { font-size: 12px; color: #94a3b8; margin-top: 3px; }
+    #toast {
+      position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
+      background: #10b981; color: #052e16; padding: 10px 16px; border-radius: 10px;
+      font-size: 13px; font-weight: 800; z-index: 9999; display: none;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+    }
   </style>
 </head>
 <body>
+  <div id="toast"></div>
+
   <div class="top">
     <div>
       <h2>Task Flex Admin</h2>
       <div class="muted">Free Mode • Join Gate লিংক, ব্যালেন্স, টাস্ক ও প্রুফ কন্ট্রোল</div>
     </div>
     <div style="display:flex;gap:6px;">
-      <a href="../public/index.html" style="text-decoration:none;"><button class="btn btn-ghost">📱 App দেখুন</button></a>
-      <button class="btn btn-red" onclick="resetStore()">রিসেট</button>
+      <a href="./index.html" style="text-decoration:none;"><button type="button" class="btn btn-ghost">📱 App দেখুন</button></a>
+      <button type="button" class="btn btn-red" onclick="resetStore()">রিসেট</button>
     </div>
   </div>
 
   <div class="card">
     <h3 style="margin-bottom:8px;">গ্রুপ ও চ্যানেল Join Gate সেটিংস</h3>
     <input id="admChUrl" placeholder="চ্যানেল লিংক (https://t.me/...)" />
+    <input id="admChId" placeholder="চ্যানেল Chat ID বা @username (যেমন: -1001234567890)" />
     <input id="admGrUrl" placeholder="গ্রুপ লিংক (https://t.me/...)" />
-    <button class="btn" onclick="saveGateLinks()">লিংক সেভ করুন</button>
-    <button class="btn btn-ghost" style="margin-left:6px;" onclick="resetGate()">Gate আবার চালু করুন</button>
+    <input id="admGrId" placeholder="গ্রুপ Chat ID বা @username (যেমন: -1009876543210)" />
+    <button type="button" class="btn" onclick="saveGateLinks()">লিংক সেভ করুন</button>
+    <button type="button" class="btn btn-ghost" style="margin-left:6px;" onclick="resetGate()">Gate আবার চালু করুন</button>
   </div>
 
   <div class="card">
@@ -42,14 +52,14 @@
     <input id="admName" placeholder="ইউজার নাম" />
     <input id="admMainBal" type="number" step="0.01" placeholder="Main Balance (৳)" />
     <input id="admGen1Ref" type="number" placeholder="Gen 1 Refer সংখ্যা" />
-    <button class="btn" onclick="saveUser()">ইউজার তথ্য সেভ করুন</button>
+    <button type="button" class="btn" onclick="saveUser()">ইউজার তথ্য সেভ করুন</button>
   </div>
 
   <div class="card">
     <h3 style="margin-bottom:8px;">নতুন Daily Task যোগ করুন</h3>
     <input id="newTaskTitle" placeholder="টাস্কের নাম" />
     <input id="newTaskReward" type="number" step="0.01" placeholder="রিওয়ার্ড (৳)" />
-    <button class="btn" onclick="addDailyTask()">+ যোগ করুন</button>
+    <button type="button" class="btn" onclick="addDailyTask()">+ যোগ করুন</button>
   </div>
 
   <div class="card">
@@ -59,59 +69,140 @@
 
   <script src="../public/store.js"></script>
   <script>
-    function resetStore() { TaskFlexStore.reset(); renderAdm(); alert("রিসেট হয়েছে!"); }
+    const FALLBACK_KEY = "taskflex_app_v2";
+
+    function showToast(msg, isErr = false) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.style.background = isErr ? "#ef4444" : "#10b981";
+      el.style.color = isErr ? "#fff" : "#052e16";
+      el.style.display = "block";
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => { el.style.display = "none"; }, 2600);
+    }
+
+    function getDb() {
+      if (typeof TaskFlexStore !== "undefined") {
+        return TaskFlexStore.load();
+      }
+      try {
+        const raw = localStorage.getItem(FALLBACK_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return {
+        user: { name: "TB Tamjid", channelVerified: false },
+        balances: { main: 0, job: 0, totalIncome: 0 },
+        settings: { channelUrl: "", channelChatId: "", groupUrl: "", groupChatId: "" },
+        referrals: { gen1Count: 0 },
+        dailyTasks: [],
+        submissions: []
+      };
+    }
+
+    function saveDb(db) {
+      db.settings = db.settings || {};
+      db.user = db.user || {};
+      db.balances = db.balances || {};
+      db.referrals = db.referrals || {};
+      if (typeof TaskFlexStore !== "undefined") {
+        TaskFlexStore.save(db);
+      } else {
+        localStorage.setItem(FALLBACK_KEY, JSON.stringify(db));
+      }
+    }
+
+    function resetStore() {
+      if (typeof TaskFlexStore !== "undefined") {
+        TaskFlexStore.reset();
+      } else {
+        localStorage.removeItem(FALLBACK_KEY);
+      }
+      renderAdm();
+      showToast("রিসেট হয়েছে!");
+    }
+
     function saveGateLinks() {
-      const db = TaskFlexStore.load();
-      db.settings.channelUrl = document.getElementById("admChUrl").value.trim() || db.settings.channelUrl;
-      db.settings.groupUrl = document.getElementById("admGrUrl").value.trim() || db.settings.groupUrl;
-      TaskFlexStore.save(db); renderAdm(); alert("লিংক সেভ হয়েছে!");
+      const db = getDb();
+      const chUrl = document.getElementById("admChUrl").value.trim();
+      const chId = document.getElementById("admChId").value.trim();
+      const grUrl = document.getElementById("admGrUrl").value.trim();
+      const grId = document.getElementById("admGrId").value.trim();
+
+      db.settings.channelUrl = chUrl;
+      db.settings.channelChatId = chId;
+      db.settings.groupUrl = grUrl;
+      db.settings.groupChatId = grId;
+
+      saveDb(db);
+      renderAdm();
+      showToast("লিংক সেভ হয়েছে!");
     }
+
     function resetGate() {
-      const db = TaskFlexStore.load();
+      const db = getDb();
       db.user.channelVerified = false;
-      TaskFlexStore.save(db); alert("Entry Join Gate আবার সক্রিয় করা হয়েছে!");
+      saveDb(db);
+      showToast("Entry Join Gate আবার সক্রিয় করা হয়েছে!");
     }
+
     function saveUser() {
-      const db = TaskFlexStore.load();
+      const db = getDb();
       db.user.name = document.getElementById("admName").value.trim() || db.user.name;
       db.balances.main = Number(document.getElementById("admMainBal").value) || 0;
       db.referrals.gen1Count = Number(document.getElementById("admGen1Ref").value) || 0;
-      TaskFlexStore.save(db); renderAdm(); alert("সেভ হয়েছে!");
+      saveDb(db);
+      renderAdm();
+      showToast("ইউজার তথ্য সেভ হয়েছে!");
     }
+
     function addDailyTask() {
       const title = document.getElementById("newTaskTitle").value.trim();
       const reward = Number(document.getElementById("newTaskReward").value);
-      if (!title || !reward) return alert("নাম ও রিওয়ার্ড দিন!");
-      const db = TaskFlexStore.load();
+      if (!title || !reward) {
+        showToast("নাম ও রিওয়ার্ড দিন!", true);
+        return;
+      }
+      const db = getDb();
+      db.dailyTasks = db.dailyTasks || [];
       db.dailyTasks.push({ id: Date.now(), title, reward, desc: "নির্দেশনা অনুযায়ী ডেইলি টাস্ক সম্পন্ন করে প্রুফ দিন।" });
-      TaskFlexStore.save(db);
+      saveDb(db);
       document.getElementById("newTaskTitle").value = "";
       document.getElementById("newTaskReward").value = "";
       renderAdm();
+      showToast("নতুন টাস্ক যোগ হয়েছে!");
     }
+
     function decide(id, st) {
-      const db = TaskFlexStore.load();
-      const s = db.submissions.find(x => x.id === id);
+      const db = getDb();
+      const s = (db.submissions || []).find(x => x.id === id);
       if (!s || s.status !== "pending") return;
       s.status = st;
       if (st === "approved") {
-        db.balances.main += Number(s.reward || 0);
-        db.balances.job += Number(s.reward || 0);
-        db.balances.totalIncome += Number(s.reward || 0);
+        db.balances.main = Number(db.balances.main || 0) + Number(s.reward || 0);
+        db.balances.job = Number(db.balances.job || 0) + Number(s.reward || 0);
+        db.balances.totalIncome = Number(db.balances.totalIncome || 0) + Number(s.reward || 0);
       }
-      TaskFlexStore.save(db); renderAdm();
+      saveDb(db);
+      renderAdm();
+      showToast(st === "approved" ? "Approve হয়েছে!" : "Reject হয়েছে!");
     }
+
     function renderAdm() {
-      const db = TaskFlexStore.load();
-      document.getElementById("admChUrl").value = db.settings.channelUrl;
-      document.getElementById("admGrUrl").value = db.settings.groupUrl;
-      document.getElementById("admName").value = db.user.name;
-      document.getElementById("admMainBal").value = db.balances.main;
-      document.getElementById("admGen1Ref").value = db.referrals.gen1Count;
-      document.getElementById("admSubs").innerHTML = db.submissions.length
-        ? db.submissions.map(s => `<div style="border-top:1px solid #334155;padding:8px 0;" class="row"><div><b>${s.title}</b> (+৳${s.reward.toFixed(2)})<div class="muted">প্রুফ: ${s.proof} • ${s.status}</div></div>${s.status === "pending" ? `<div><button class="btn" onclick="decide(${s.id},'approved')">Approve</button> <button class="btn btn-red" onclick="decide(${s.id},'rejected')">Reject</button></div>` : ""}</div>`).join("")
+      const db = getDb();
+      document.getElementById("admChUrl").value = db.settings?.channelUrl || "";
+      document.getElementById("admChId").value = db.settings?.channelChatId || "";
+      document.getElementById("admGrUrl").value = db.settings?.groupUrl || "";
+      document.getElementById("admGrId").value = db.settings?.groupChatId || "";
+      document.getElementById("admName").value = db.user?.name || "";
+      document.getElementById("admMainBal").value = db.balances?.main ?? 0;
+      document.getElementById("admGen1Ref").value = db.referrals?.gen1Count ?? 0;
+
+      const subs = db.submissions || [];
+      document.getElementById("admSubs").innerHTML = subs.length
+        ? subs.map(s => `<div style="border-top:1px solid #334155;padding:8px 0;" class="row"><div><b>${s.title}</b> (+৳${Number(s.reward || 0).toFixed(2)})<div class="muted">প্রুফ: ${s.proof} • ${s.status}</div></div>${s.status === "pending" ? `<div><button type="button" class="btn" onclick="decide(${s.id},'approved')">Approve</button> <button type="button" class="btn btn-red" onclick="decide(${s.id},'rejected')">Reject</button></div>` : ""}</div>`).join("")
         : `<div class="muted">এখনো কোনো প্রুফ জমা পড়েনি।</div>`;
     }
+
     renderAdm();
   </script>
 </body>
