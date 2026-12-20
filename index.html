@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Task Flex</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hind Siliguri", sans-serif; }
     :root {
@@ -72,6 +73,7 @@
       color: #111827;
       font-size: 13px;
       font-weight: 800;
+      cursor: pointer;
     }
     .gate-link-btn.joined {
       background: #e6f6ee;
@@ -615,6 +617,12 @@
     let currentGenCat = "typing";
     let isVerifyingJoin = false;
 
+    const tgWebApp = window.Telegram?.WebApp;
+    if (tgWebApp) {
+      tgWebApp.ready();
+      tgWebApp.expand();
+    }
+
     function toast(msg) {
       const el = document.getElementById("toast");
       el.textContent = msg; el.style.display = "block";
@@ -622,7 +630,7 @@
     }
 
     function getActiveUserId(db) {
-      const tgUser = window.Telegram?.WebApp?.initDataUnsafe?.user;
+      const tgUser = tgWebApp?.initDataUnsafe?.user;
       if (tgUser && tgUser.id) return String(tgUser.id);
       return String(db.user.tgId || "").trim();
     }
@@ -666,19 +674,35 @@
       return list.filter(c => c.url || c.chatId);
     }
 
+    function openTelegramChannel(url) {
+      if (!url) return toast("লিংক সেট করা নেই!");
+      const cleanUrl = String(url).trim();
+      if (tgWebApp && cleanUrl.includes("t.me/")) {
+        if (typeof tgWebApp.openTelegramLink === "function") {
+          tgWebApp.openTelegramLink(cleanUrl);
+          return;
+        }
+      }
+      window.open(cleanUrl, "_blank", "noopener,noreferrer");
+    }
+
     function renderGateLinks(chats, results = []) {
       const box = document.getElementById("gateLinksContainer");
       const statusMap = {};
-      results.forEach(r => { statusMap[String(r.chatId).trim()] = r.joined; });
+      results.forEach(r => { statusMap[String(r.chatId).trim().toLowerCase()] = r.joined; });
 
-      box.innerHTML = chats.map(c => {
-        const hasCheck = Object.prototype.hasOwnProperty.call(statusMap, c.chatId);
-        const joined = statusMap[c.chatId] === true;
+      box.innerHTML = chats.map((c, i) => {
+        const key = String(c.chatId || "").trim().toLowerCase();
+        const hasCheck = Object.prototype.hasOwnProperty.call(statusMap, key);
+        const joined = statusMap[key] === true;
         const cls = hasCheck ? (joined ? "gate-link-btn joined" : "gate-link-btn missing") : "gate-link-btn";
         const rightTxt = hasCheck ? (joined ? "✅ Joined" : "❌ Join করুন →") : "Join →";
-        const href = c.url || "#";
-        return `<a href="${href}" target="_blank" class="${cls}"><span>${c.label}</span><span>${rightTxt}</span></a>`;
+        return `<button type="button" class="${cls}" data-gate-url="${c.url || ""}" id="gateBtn${i}"><span>${c.label}</span><span>${rightTxt}</span></button>`;
       }).join("");
+
+      box.querySelectorAll("[data-gate-url]").forEach(btn => {
+        btn.addEventListener("click", () => openTelegramChannel(btn.getAttribute("data-gate-url")));
+      });
     }
 
     async function verifyJoinStatus(isManualClick = false) {
