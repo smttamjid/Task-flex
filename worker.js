@@ -12,8 +12,22 @@ export default {
 
       try {
         const body = await request.json();
-        const userId = String(body.userId || "").trim();
+        const initData = String(body.initData || "").trim();
+        let userId = String(body.userId || "").trim();
         const chatIds = Array.isArray(body.chatIds) ? body.chatIds : [];
+
+        if (initData) {
+          const params = new URLSearchParams(initData);
+          const userRaw = params.get("user");
+          if (userRaw) {
+            try {
+              const tgUser = JSON.parse(userRaw);
+              if (tgUser && tgUser.id) {
+                userId = String(tgUser.id);
+              }
+            } catch (_) {}
+          }
+        }
 
         if (!env.BOT_TOKEN) {
           return new Response(JSON.stringify({ ok: false, error: "BOT_TOKEN missing" }), {
@@ -30,20 +44,26 @@ export default {
 
         const results = [];
         for (const rawId of chatIds) {
-          const chatId = String(rawId || "").trim();
-          if (!chatId) continue;
+          const cleanId = String(rawId || "").trim();
+          if (!cleanId) continue;
 
+          const chatId = cleanId.startsWith("@") ? cleanId.toLowerCase() : cleanId;
           const apiUrl = `https://api.telegram.org/bot${env.BOT_TOKEN}/getChatMember?chat_id=${encodeURIComponent(chatId)}&user_id=${encodeURIComponent(userId)}`;
           const res = await fetch(apiUrl);
           const data = await res.json();
 
           const status = data?.ok ? data.result?.status : "error";
           const joined = ["member", "administrator", "creator"].includes(status);
-          results.push({ chatId, status, joined });
+          results.push({
+            chatId: cleanId,
+            status,
+            joined,
+            description: data?.ok ? undefined : (data?.description || "Telegram API error")
+          });
         }
 
         const allJoined = results.length > 0 && results.every((r) => r.joined);
-        return new Response(JSON.stringify({ ok: allJoined, results }), {
+        return new Response(JSON.stringify({ ok: allJoined, userId, results }), {
           status: 200,
           headers: { "Content-Type": "application/json" }
         });
