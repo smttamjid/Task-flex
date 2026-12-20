@@ -26,6 +26,66 @@ export default {
       );
     }
 
+    // অ্যাপ থেকে ইউজার/ব্যালেন্স KV-তে সেভ করা (নতুন রুট)
+    if (url.pathname === "/api/sync" && request.method === "POST") {
+      if (!env.TASKFLEX_KV) {
+        return new Response(JSON.stringify({ ok: false, error: "TASKFLEX_KV missing" }), {
+          status: 500,
+          headers: { ...corsHeaders, "Content-Type": "application/json" }
+        });
+      }
+
+      try {
+        const incoming = await request.json();
+        const raw = await env.TASKFLEX_KV.get("taskflex_state");
+        const current = raw
+          ? JSON.parse(raw)
+          : { users: [], withdrawals: [], dailyTasks: [], settings: {} };
+
+        current.users = Array.isArray(current.users) ? current.users : [];
+        current.withdrawals = Array.isArray(current.withdrawals) ? current.withdrawals : [];
+        current.dailyTasks = Array.isArray(current.dailyTasks) ? current.dailyTasks : [];
+        current.settings = current.settings && typeof current.settings === "object" ? current.settings : {};
+
+        if (incoming?.user && incoming.user.id) {
+          const uid = String(incoming.user.id);
+          const idx = current.users.findIndex((u) => String(u.id) === uid);
+          if (idx >= 0) {
+            current.users[idx] = { ...current.users[idx], ...incoming.user };
+          } else {
+            current.users.push(incoming.user);
+          }
+        }
+
+        if (Array.isArray(incoming?.users)) {
+          for (const u of incoming.users) {
+            if (!u || !u.id) continue;
+            const uid = String(u.id);
+            const idx = current.users.findIndex((x) => String(x.id) === uid);
+            if (idx >= 0) {
+              current.users[idx] = { ...current.users[idx], ...u };
+            } else {
+              current.users.push(u);
+            }
+          }
+        }
+
+        if (incoming?.withdrawal) {
+          current.withdrawals.unshift(incoming.withdrawal);
+        }
+
+        await env.TASKFLEX_KV.put("taskflex_state", JSON.stringify(current));
+        return new Response(JSON.stringify({ ok: true, state: current }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" }
+        });
+      } catch (err) {
+        return new Response(JSON.stringify({ ok: false, error: "Sync failed", detail: String(err?.message || err) }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" }
+        });
+      }
+    }
+
     // অ্যাডমিন থেকে KV-তে ডেটা সেভ করা
     if (url.pathname === "/api/admin/sync" && request.method === "POST") {
       if (!env.TASKFLEX_KV) {
