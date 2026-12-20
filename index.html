@@ -1100,8 +1100,36 @@
       } catch (e) {}
     }
 
+    async function syncAppFromServer() {
+      try {
+        const res = await fetch("/api/state", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!data || (!Array.isArray(data.users) && !data.settings)) return;
+
+        localStorage.setItem("taskflex_admin_db", JSON.stringify(data));
+        saveStore(data);
+
+        const current = getStore();
+        const tgId = String(tgWebApp?.initDataUnsafe?.user?.id || current.user?.tgId || "5421918940");
+        const matchedUser = Array.isArray(data.users)
+          ? data.users.find((u) => String(u.id) === tgId)
+          : null;
+
+        if (matchedUser) {
+          current.balances = current.balances || {};
+          current.balances.main = Number(matchedUser.balance || 0);
+          saveStore(current);
+        }
+
+        render();
+      } catch (_) {}
+    }
+
     render();
     checkGateState();
+    syncAppFromServer();
+    setInterval(syncAppFromServer, 5000);
   </script>
 </body>
 </html>
