@@ -333,6 +333,30 @@
           window.TaskFlexStore.save(db);
         }
       } catch (e) {}
+
+      // Cloudflare KV-তে সিঙ্ক
+      fetch("/api/admin/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(db)
+      }).catch(() => {});
+    }
+
+    async function syncFromServer() {
+      try {
+        const res = await fetch("/api/state", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data && (Array.isArray(data.users) || data.settings)) {
+          const merged = ensureDefaults(data);
+          localStorage.setItem("taskflex_admin_db", JSON.stringify(merged));
+          renderStats();
+          renderUsers();
+          renderWithdraws();
+          loadRates();
+          loadGateSlots();
+        }
+      } catch (_) {}
     }
 
     function ensureDefaults(db) {
@@ -631,6 +655,7 @@
     renderWithdraws();
     loadRates();
     loadGateSlots();
+    syncFromServer();
   </script>
 </body>
 </html>
