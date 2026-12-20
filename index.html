@@ -48,8 +48,22 @@
     .profile-left { display: flex; align-items: center; gap: 10px; }
     .avatar-ring { width: 54px; height: 54px; border-radius: 50%; border: 2.5px solid #ffffff; background: linear-gradient(135deg, #0b8447, #059669); color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 18px; box-shadow: 0 2px 8px rgba(0,0,0,0.28); flex-shrink: 0; cursor: pointer; }
     .user-name-txt { color: #ffffff; font-size: 17px; font-weight: 800; text-shadow: 0 1px 4px rgba(0,0,0,0.65); margin-bottom: 5px; }
-    .bal-pill { display: inline-flex; align-items: center; gap: 7px; background: #ffffff; color: #111827; padding: 4px 13px 4px 5px; border-radius: 999px; font-size: 13px; font-weight: 700; box-shadow: 0 2px 6px rgba(0,0,0,0.2); cursor: pointer; }
+    .bal-pill { position: relative; display: inline-flex; align-items: center; gap: 7px; background: #ffffff; color: #111827; padding: 4px 13px 4px 5px; border-radius: 999px; font-size: 13px; font-weight: 700; box-shadow: 0 2px 6px rgba(0,0,0,0.2); cursor: pointer; transition: transform 0.2s ease, box-shadow 0.2s ease; }
+    .bal-pill.pulse { transform: scale(1.1); box-shadow: 0 0 0 5px rgba(16, 185, 129, 0.35); }
     .bdt-circle { width: 22px; height: 22px; border-radius: 50%; background: var(--green); color: #fff; display: inline-grid; place-items: center; font-size: 12px; font-weight: 800; }
+
+    .bal-float {
+      position: fixed; left: 74px; top: 76px; z-index: 280;
+      background: #0b8447; color: #fff; font-weight: 900; font-size: 14px;
+      padding: 4px 10px; border-radius: 999px; pointer-events: none;
+      box-shadow: 0 6px 16px rgba(11, 132, 71, 0.4);
+      animation: floatUpFade 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes floatUpFade {
+      0% { opacity: 0; transform: translateY(10px) scale(0.85); }
+      20% { opacity: 1; transform: translateY(0) scale(1.08); }
+      100% { opacity: 0; transform: translateY(-34px) scale(0.95); }
+    }
 
     .top-right-group { display: flex; align-items: center; gap: 8px; }
     .top-inbox-btn {
@@ -161,7 +175,7 @@
         <div class="avatar-ring" id="topAvatar" onclick="switchTab('profile')">TB</div>
         <div>
           <div class="user-name-txt" id="topName">TB Tamjid</div>
-          <div class="bal-pill" onclick="switchTab('wallet')">
+          <div class="bal-pill" id="balPill" onclick="switchTab('wallet')">
             <span class="bdt-circle">৳</span>
             <span id="topBal">৳0.00</span>
           </div>
@@ -440,6 +454,8 @@
     let currentGenCat = "typing";
     let isVerifyingJoin = false;
     let userInbox = [];
+    let pendingSyncUntil = 0;
+    let displayedMainBal = null;
     const taskLookup = new Map();
 
     const tgWebApp = window.Telegram?.WebApp;
@@ -477,7 +493,10 @@
       try {
         if (window.TaskFlexStore && typeof window.TaskFlexStore.save === "function") window.TaskFlexStore.save(db);
       } catch (e) {}
-      if (syncToServer) pushUserToServer(db);
+      if (syncToServer) {
+        pendingSyncUntil = Date.now() + 8000;
+        pushUserToServer(db);
+      }
     }
 
     async function pushUserToServer(db) {
@@ -493,6 +512,37 @@
           })
         });
       } catch (_) {}
+    }
+
+    function animateBalanceGain(fromVal, toVal, delta) {
+      const pill = document.getElementById("balPill");
+      const balEl = document.getElementById("topBal");
+      const floatEl = document.createElement("div");
+      floatEl.className = "bal-float";
+      floatEl.textContent = `+৳${Number(delta).toFixed(2)}`;
+      document.body.appendChild(floatEl);
+      setTimeout(() => floatEl.remove(), 1200);
+
+      if (pill) {
+        pill.classList.add("pulse");
+        setTimeout(() => pill.classList.remove("pulse"), 500);
+      }
+
+      if (!balEl) return;
+      const start = Number(fromVal || 0);
+      const end = Number(toVal || 0);
+      const duration = 550;
+      const t0 = performance.now();
+
+      function step(now) {
+        const p = Math.min(1, (now - t0) / duration);
+        const eased = 1 - Math.pow(1 - p, 3);
+        const cur = start + (end - start) * eased;
+        balEl.textContent = `৳${cur.toFixed(2)}`;
+        if (p < 1) requestAnimationFrame(step);
+        else displayedMainBal = end;
+      }
+      requestAnimationFrame(step);
     }
 
     function esc(s) {
@@ -696,7 +746,18 @@
     }
 
     function openGiftCode() { if (prompt("গিফট কোড লিখুন:")) toast("কোড যাচাই করা হচ্ছে..."); }
-    function openSpin() { const db = getStore(); db.balances.main = Number(db.balances.main || 0) + 1; saveStore(db); toast("🎡 +৳1.00 যোগ হয়েছে!"); render(); }
+    function openSpin() {
+      const db = getStore();
+      const oldBal = Number(db.balances.main || 0);
+      const delta = 1;
+      const newBal = oldBal + delta;
+      db.balances.main = newBal;
+      db.balances.totalIncome = Number(db.balances.totalIncome || 0) + delta;
+      saveStore(db);
+      render();
+      animateBalanceGain(oldBal, newBal, delta);
+      toast("🎡 +৳1.00 মূল ব্যালেন্সে যোগ হয়েছে!");
+    }
     function openWithdrawModal() { toast("উইথড্র রিকোয়েস্ট শীঘ্রই আপডেট হচ্ছে।"); }
     function openDepositModal() { toast("ডিপোজিট অপশন শীঘ্রই আপডেট হচ্ছে।"); }
 
@@ -717,7 +778,9 @@
       topAvatar.textContent = pAvatar.textContent = u.avatarText || "TB";
       topName.textContent = pName.textContent = u.name || "TB Tamjid";
       pHandle.textContent = `${u.username || ""} • TG ID: ${u.tgId || ""}`;
-      topBal.textContent = `৳${Number(b.main || 0).toFixed(2)}`;
+      const mainVal = Number(b.main || 0);
+      if (displayedMainBal === null) displayedMainBal = mainVal;
+      topBal.textContent = `৳${mainVal.toFixed(2)}`;
 
       noticeText.textContent = s.notice || "";
       brandBadge.textContent = s.brandName || "Task Flex";
@@ -769,12 +832,16 @@
         if (data?.user) {
           userInbox = Array.isArray(data.user.inbox) ? data.user.inbox : [];
           const serverBal = Number(data.user.balance ?? data.user.balances?.main ?? current.balances.main ?? 0);
+          const inGraceWindow = Date.now() < pendingSyncUntil;
+          const keepLocalBal = inGraceWindow && Number(current.balances.main || 0) > serverBal;
+          const finalBal = keepLocalBal ? Number(current.balances.main || 0) : serverBal;
+
           current.balances = {
             ...current.balances,
             ...(data.user.balances && typeof data.user.balances === "object" ? data.user.balances : {}),
-            main: serverBal
+            main: finalBal
           };
-          current.user.balance = serverBal;
+          current.user.balance = finalBal;
           current.referrals.gen1Count = Number(data.user.referralsCount ?? current.referrals.gen1Count ?? 0);
           saveStore(current, false);
         }
