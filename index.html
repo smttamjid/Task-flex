@@ -675,14 +675,25 @@
     }
 
     function openTelegramChannel(url) {
-      if (!url) return toast("লিংক সেট করা নেই!");
-      const cleanUrl = String(url).trim();
-      if (tgWebApp && cleanUrl.includes("t.me/")) {
-        if (typeof tgWebApp.openTelegramLink === "function") {
-          tgWebApp.openTelegramLink(cleanUrl);
-          return;
-        }
+      const cleanUrl = String(url || "").trim();
+      if (!cleanUrl || cleanUrl === "#") {
+        toast("চ্যানেলের লিংক পাওয়া যায়নি!");
+        return;
       }
+
+      try {
+        if (tgWebApp && cleanUrl.includes("t.me/")) {
+          if (typeof tgWebApp.openTelegramLink === "function") {
+            tgWebApp.openTelegramLink(cleanUrl);
+            return;
+          }
+          if (typeof tgWebApp.openLink === "function") {
+            tgWebApp.openLink(cleanUrl);
+            return;
+          }
+        }
+      } catch (e) {}
+
       window.open(cleanUrl, "_blank", "noopener,noreferrer");
     }
 
