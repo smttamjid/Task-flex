@@ -310,7 +310,7 @@
     .toast {
       position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%);
       background: #111827; color: #fff; padding: 8px 16px; border-radius: 999px;
-      font-size: 12px; display: none; z-index: 200;
+      font-size: 12px; display: none; z-index: 300;
     }
   </style>
 </head>
@@ -626,7 +626,7 @@
     function toast(msg) {
       const el = document.getElementById("toast");
       el.textContent = msg; el.style.display = "block";
-      clearTimeout(window._tt); window._tt = setTimeout(() => (el.style.display = "none"), 2400);
+      clearTimeout(window._tt); window._tt = setTimeout(() => (el.style.display = "none"), 2600);
     }
 
     function getActiveUserId(db) {
@@ -649,14 +649,14 @@
       if (s.channelUrl || s.channelChatId) {
         list.push({
           label: "📢 অফিশিয়াল চ্যানেলে জয়েন",
-          url: s.channelUrl || "",
+          url: s.channelUrl || (s.channelChatId?.startsWith("@") ? `https://t.me/${s.channelChatId.slice(1)}` : ""),
           chatId: (s.channelChatId || extractChatIdFromUrl(s.channelUrl)).trim()
         });
       }
       if (s.groupUrl || s.groupChatId) {
         list.push({
           label: "👥 অফিশিয়াল গ্রুপে জয়েন",
-          url: s.groupUrl || "",
+          url: s.groupUrl || (s.groupChatId?.startsWith("@") ? `https://t.me/${s.groupChatId.slice(1)}` : ""),
           chatId: (s.groupChatId || extractChatIdFromUrl(s.groupUrl)).trim()
         });
       }
@@ -665,7 +665,7 @@
           if (c && (c.url || c.chatId)) {
             list.push({
               label: c.label || `🔗 গ্রুপ/চ্যানেল ${idx + 1}-এ জয়েন`,
-              url: c.url || "",
+              url: c.url || (c.chatId?.startsWith("@") ? `https://t.me/${c.chatId.slice(1)}` : ""),
               chatId: (c.chatId || extractChatIdFromUrl(c.url)).trim()
             });
           }
@@ -681,6 +681,8 @@
         return;
       }
 
+      toast("খোলা হচ্ছে: " + cleanUrl.replace(/^https?:\/\//, ""));
+
       try {
         if (tgWebApp && cleanUrl.includes("t.me/")) {
           if (typeof tgWebApp.openTelegramLink === "function") {
@@ -694,7 +696,17 @@
         }
       } catch (e) {}
 
-      window.open(cleanUrl, "_blank", "noopener,noreferrer");
+      try {
+        const a = document.createElement("a");
+        a.href = cleanUrl;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      } catch (e) {
+        window.location.href = cleanUrl;
+      }
     }
 
     function renderGateLinks(chats, results = []) {
@@ -712,7 +724,11 @@
       }).join("");
 
       box.querySelectorAll("[data-gate-url]").forEach(btn => {
-        btn.addEventListener("click", () => openTelegramChannel(btn.getAttribute("data-gate-url")));
+        btn.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          openTelegramChannel(btn.getAttribute("data-gate-url"));
+        });
       });
     }
 
@@ -1007,14 +1023,4 @@
       document.getElementById("pDepBal").textContent = `৳${b.deposit.toFixed(2)}`;
 
       document.getElementById("infoUserId").textContent = u.userId;
-      document.getElementById("infoTgId").textContent = u.tgId;
-      document.getElementById("infoRefCount").textContent = `${r.gen1Count} জন`;
-      document.getElementById("infoRefBy").textContent = u.referredBy;
-      document.getElementById("infoJoined").textContent = u.joinedDate;
-    }
-
-    render();
-    checkGateState();
-  </script>
-</body>
-</html>
+      document.getElementById("info
