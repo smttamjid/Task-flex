@@ -73,6 +73,25 @@
       font-size: 13px;
       font-weight: 800;
     }
+    .gate-link-btn.joined {
+      background: #e6f6ee;
+      border-color: #86efac;
+      color: #066133;
+    }
+    .gate-link-btn.missing {
+      background: #fef2f2;
+      border-color: #fca5a5;
+      color: #991b1b;
+    }
+    .gate-status {
+      font-size: 12px;
+      font-weight: 700;
+      margin: 6px 0 8px;
+      min-height: 18px;
+      color: #4b5563;
+    }
+    .gate-status.error { color: #dc2626; }
+    .gate-status.success { color: #0b8447; }
     .gate-verify-btn {
       width: 100%;
       border: none;
@@ -85,6 +104,10 @@
       cursor: pointer;
       margin-top: 6px;
       box-shadow: 0 4px 12px rgba(11, 132, 71, 0.28);
+    }
+    .gate-verify-btn:disabled {
+      opacity: 0.7;
+      cursor: not-allowed;
     }
 
     /* Top Village Hero Banner */
@@ -291,26 +314,19 @@
 </head>
 <body>
 
-  <!-- Mandatory Group / Channel Join Verification Gate on Entry -->
-  <div id="joinGate" class="gate-overlay">
+  <!-- Mandatory Server-Side Group / Channel Join Verification Gate -->
+  <div id="joinGate" class="gate-overlay hidden">
     <div class="gate-card">
       <div class="gate-badge">🔒 Join Verification Required</div>
       <div class="gate-title">গ্রুপ ও চ্যানেলে জয়েন করুন</div>
       <div class="gate-sub">
-        অ্যাপে প্রবেশ করার আগে আমাদের অফিশিয়াল চ্যানেল ও গ্রুপে জয়েন করুন। জয়েন শেষে <b>Verify</b> বাটনে চাপলেই অ্যাপ খুলবে (১০০% ফ্রি)।
+        অ্যাপে প্রবেশ করার আগে নিচের সবগুলো চ্যানেল ও গ্রুপে জয়েন করুন। জয়েন শেষে <b>Verify</b> বাটনে চাপলেই অ্যাপ খুলবে (১০০% ফ্রি)।
       </div>
 
-      <a id="gateChannelLink" href="https://t.me/moneyflex_official" target="_blank" class="gate-link-btn">
-        <span>📢 অফিশিয়াল চ্যানেলে জয়েন</span>
-        <span>Join →</span>
-      </a>
+      <div id="gateLinksContainer"></div>
+      <div id="gateStatus" class="gate-status"></div>
 
-      <a id="gateGroupLink" href="https://t.me/moneyflex_group" target="_blank" class="gate-link-btn">
-        <span>👥 অফিশিয়াল গ্রুপে জয়েন</span>
-        <span>Join →</span>
-      </a>
-
-      <button class="gate-verify-btn" onclick="completeJoinVerify()">✅ জয়েন করেছি (Verify & Enter)</button>
+      <button id="gateVerifyBtn" class="gate-verify-btn" onclick="completeJoinVerify()">✅ জয়েন করেছি (Verify & Enter)</button>
     </div>
   </div>
 
@@ -597,6 +613,7 @@
     let currentModalType = null;
     let currentModalItem = null;
     let currentGenCat = "typing";
+    let isVerifyingJoin = false;
 
     function toast(msg) {
       const el = document.getElementById("toast");
@@ -604,31 +621,154 @@
       clearTimeout(window._tt); window._tt = setTimeout(() => (el.style.display = "none"), 2400);
     }
 
-    function checkGateState() {
+    function getActiveUserId(db) {
+      const tgUser = window.Telegram?.WebApp?.initDataUnsafe?.user;
+      if (tgUser && tgUser.id) return String(tgUser.id);
+      return String(db.user.tgId || "").trim();
+    }
+
+    function extractChatIdFromUrl(url) {
+      if (!url) return "";
+      const match = String(url).match(/t\.me\/([a-zA-Z0-9_]+)/i);
+      if (match && match[1] && !["joinchat", "addlist", "s"].includes(match[1].toLowerCase())) {
+        return "@" + match[1];
+      }
+      return "";
+    }
+
+    function getRequiredChats(s) {
+      const list = [];
+      if (s.channelUrl || s.channelChatId) {
+        list.push({
+          label: "📢 অফিশিয়াল চ্যানেলে জয়েন",
+          url: s.channelUrl || "",
+          chatId: (s.channelChatId || extractChatIdFromUrl(s.channelUrl)).trim()
+        });
+      }
+      if (s.groupUrl || s.groupChatId) {
+        list.push({
+          label: "👥 অফিশিয়াল গ্রুপে জয়েন",
+          url: s.groupUrl || "",
+          chatId: (s.groupChatId || extractChatIdFromUrl(s.groupUrl)).trim()
+        });
+      }
+      if (Array.isArray(s.joinChats)) {
+        s.joinChats.forEach((c, idx) => {
+          if (c && (c.url || c.chatId)) {
+            list.push({
+              label: c.label || `🔗 গ্রুপ/চ্যানেল ${idx + 1}-এ জয়েন`,
+              url: c.url || "",
+              chatId: (c.chatId || extractChatIdFromUrl(c.url)).trim()
+            });
+          }
+        });
+      }
+      return list.filter(c => c.url || c.chatId);
+    }
+
+    function renderGateLinks(chats, results = []) {
+      const box = document.getElementById("gateLinksContainer");
+      const statusMap = {};
+      results.forEach(r => { statusMap[String(r.chatId).trim()] = r.joined; });
+
+      box.innerHTML = chats.map(c => {
+        const hasCheck = Object.prototype.hasOwnProperty.call(statusMap, c.chatId);
+        const joined = statusMap[c.chatId] === true;
+        const cls = hasCheck ? (joined ? "gate-link-btn joined" : "gate-link-btn missing") : "gate-link-btn";
+        const rightTxt = hasCheck ? (joined ? "✅ Joined" : "❌ Join করুন →") : "Join →";
+        const href = c.url || "#";
+        return `<a href="${href}" target="_blank" class="${cls}"><span>${c.label}</span><span>${rightTxt}</span></a>`;
+      }).join("");
+    }
+
+    async function verifyJoinStatus(isManualClick = false) {
+      if (isVerifyingJoin) return;
+      isVerifyingJoin = true;
+
       const db = TaskFlexStore.load();
       const gate = document.getElementById("joinGate");
-      if (db.user.channelVerified) {
+      const statusEl = document.getElementById("gateStatus");
+      const btn = document.getElementById("gateVerifyBtn");
+      const chats = getRequiredChats(db.settings);
+      const chatIds = chats.map(c => c.chatId).filter(Boolean);
+      const userId = getActiveUserId(db);
+
+      if (chats.length === 0 || chatIds.length === 0) {
         gate.classList.add("hidden");
-      } else {
+        isVerifyingJoin = false;
+        return;
+      }
+
+      if (isManualClick) {
+        btn.disabled = true;
+        btn.textContent = "⏳ যাচাই করা হচ্ছে...";
+        statusEl.className = "gate-status";
+        statusEl.textContent = "সার্ভার থেকে জয়েন স্ট্যাটাস চেক করা হচ্ছে...";
+      }
+
+      try {
+        const res = await fetch("/api/verify-join", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ userId, chatIds })
+        });
+        const data = await res.json();
+
+        if (data && data.ok === true) {
+          db.user.channelVerified = true;
+          db.user.active = true;
+          TaskFlexStore.save(db);
+          renderGateLinks(chats, data.results || []);
+          gate.classList.add("hidden");
+          statusEl.textContent = "";
+          if (isManualClick) toast("✅ সবগুলোতে জয়েন ভেরিফিকেশন সম্পন্ন! স্বাগতম।");
+        } else {
+          db.user.channelVerified = false;
+          TaskFlexStore.save(db);
+          renderGateLinks(chats, data?.results || []);
+          gate.classList.remove("hidden");
+          statusEl.className = "gate-status error";
+          statusEl.textContent = "❌ সবকটি গ্রুপ/চ্যানেলে জয়েন পাওয়া যায়নি। লাল চিহ্নিতগুলোতে জয়েন করে আবার Verify চাপুন।";
+          if (isManualClick) toast("সবকটি গ্রুপে এখনো জয়েন করেননি!");
+        }
+      } catch (err) {
+        renderGateLinks(chats);
         gate.classList.remove("hidden");
+        statusEl.className = "gate-status error";
+        statusEl.textContent = "⚠️ সার্ভারের সাথে যোগাযোগ করা যায়নি। একটু পর আবার চেষ্টা করুন।";
+        if (isManualClick) toast("নেটওয়ার্ক সমস্যা, আবার চেষ্টা করুন!");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "✅ জয়েন করেছি (Verify & Enter)";
+        isVerifyingJoin = false;
       }
     }
 
-    function completeJoinVerify() {
+    function checkGateState() {
       const db = TaskFlexStore.load();
-      db.user.channelVerified = true;
-      db.user.active = true;
-      TaskFlexStore.save(db);
-      checkGateState();
-      toast("✅ জয়েন ভেরিফিকেশন সম্পন্ন! স্বাগতম।");
+      const chats = getRequiredChats(db.settings);
+      renderGateLinks(chats);
+      verifyJoinStatus(false);
+    }
+
+    function completeJoinVerify() {
+      verifyJoinStatus(true);
     }
 
     function reopenJoinGate() {
       const db = TaskFlexStore.load();
       db.user.channelVerified = false;
       TaskFlexStore.save(db);
-      checkGateState();
+      renderGateLinks(getRequiredChats(db.settings));
+      document.getElementById("joinGate").classList.remove("hidden");
+      document.getElementById("gateStatus").textContent = "";
     }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") {
+        verifyJoinStatus(false);
+      }
+    });
 
     function switchTab(tab) {
       document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
@@ -747,8 +887,7 @@
       const b = db.balances;
       const s = db.settings;
 
-      document.getElementById("gateChannelLink").href = s.channelUrl;
-      document.getElementById("gateGroupLink").href = s.groupUrl;
+      renderGateLinks(getRequiredChats(s));
 
       document.getElementById("topAvatar").textContent = u.avatarText;
       document.getElementById("pAvatar").textContent = u.avatarText;
@@ -839,8 +978,8 @@
       document.getElementById("infoJoined").textContent = u.joinedDate;
     }
 
-    checkGateState();
     render();
+    checkGateState();
   </script>
 </body>
 </html>
