@@ -9,45 +9,30 @@
     :root {
       --bg: #0f172a;
       --card: #1e293b;
-      --card-2: #0f172a;
       --border: #334155;
       --text: #f8fafc;
       --muted: #94a3b8;
       --green: #10b981;
-      --green-dark: #059669;
       --blue: #3b82f6;
       --amber: #f59e0b;
       --red: #ef4444;
+      --purple: #8b5cf6;
     }
-    body {
-      background: var(--bg);
-      color: var(--text);
-      padding-bottom: 40px;
-      min-height: 100vh;
-    }
+    body { background: var(--bg); color: var(--text); padding-bottom: 40px; min-height: 100vh; }
     .wrap { max-width: 540px; margin: 0 auto; padding: 14px; }
 
-    /* Top Header */
-    .header {
-      display: flex; justify-content: space-between; align-items: center;
-      margin-bottom: 14px;
-    }
+    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; gap: 8px; }
     .header h1 { font-size: 20px; font-weight: 900; color: #fff; }
     .header p { font-size: 12px; color: var(--muted); margin-top: 2px; }
-    .top-btns { display: flex; gap: 8px; }
+    .top-btns { display: flex; gap: 6px; flex-wrap: wrap; }
     .btn-sm {
       border: 1px solid var(--border); background: #334155; color: #fff;
-      padding: 7px 12px; border-radius: 10px; font-size: 12px; font-weight: 800; cursor: pointer;
+      padding: 7px 11px; border-radius: 10px; font-size: 12px; font-weight: 800; cursor: pointer;
     }
     .btn-danger { background: var(--red); border-color: var(--red); }
 
-    /* Stats Grid */
-    .stats-grid {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px;
-    }
-    .stat-card {
-      background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px;
-    }
+    .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+    .stat-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
     .stat-lbl { font-size: 11px; color: var(--muted); font-weight: 700; text-transform: uppercase; }
     .stat-val { font-size: 22px; font-weight: 900; margin-top: 4px; }
     .c-green { color: #34d399; }
@@ -55,29 +40,18 @@
     .c-blue { color: #60a5fa; }
     .c-purple { color: #c084fc; }
 
-    /* Slot Tabs */
-    .tabs-bar {
-      display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 12px;
-      scrollbar-width: none;
-    }
+    .tabs-bar { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 12px; scrollbar-width: none; }
     .tabs-bar::-webkit-scrollbar { display: none; }
     .tab-btn {
       flex-shrink: 0; border: 1px solid var(--border); background: var(--card);
-      color: var(--muted); padding: 9px 13px; border-radius: 12px;
-      font-size: 12.5px; font-weight: 800; cursor: pointer;
+      color: var(--muted); padding: 9px 13px; border-radius: 12px; font-size: 12.5px; font-weight: 800; cursor: pointer;
     }
-    .tab-btn.active {
-      background: var(--green); border-color: var(--green); color: #fff;
-    }
+    .tab-btn.active { background: var(--green); border-color: var(--green); color: #fff; }
 
-    /* Slot Sections */
     .slot { display: none; }
     .slot.active { display: block; }
-    .panel {
-      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
-      padding: 14px; margin-bottom: 12px;
-    }
-    .panel-title { font-size: 15px; font-weight: 800; margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
+    .panel { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 14px; margin-bottom: 12px; }
+    .panel-title { font-size: 15px; font-weight: 800; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
     .sub-note { font-size: 11.5px; color: var(--muted); margin-bottom: 10px; line-height: 1.4; }
 
     label { display: block; font-size: 12px; font-weight: 700; color: #cbd5e1; margin: 8px 0 4px; }
@@ -85,78 +59,56 @@
       width: 100%; background: #0f172a; border: 1px solid var(--border);
       border-radius: 10px; padding: 10px 11px; color: #fff; font-size: 13px;
     }
-    input:focus, textarea:focus { outline: none; border-color: var(--green); }
+    input:focus, textarea:focus, select:focus { outline: none; border-color: var(--green); }
     .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
     .btn-primary {
       width: 100%; border: none; border-radius: 10px; padding: 11px;
-      background: var(--green); color: #fff; font-size: 13.5px; font-weight: 800;
-      cursor: pointer; margin-top: 10px;
+      background: var(--green); color: #fff; font-size: 13.5px; font-weight: 800; cursor: pointer; margin-top: 10px;
     }
     .btn-row { display: flex; gap: 8px; margin-top: 10px; }
     .btn-row button { flex: 1; margin-top: 0; }
 
-    /* User Card */
-    .user-card {
-      background: #0f172a; border: 1px solid var(--border); border-radius: 14px;
-      padding: 12px; margin-bottom: 10px;
-    }
-    .u-top { display: flex; justify-content: space-between; align-items: center; }
+    .user-card { background: #0f172a; border: 1px solid var(--border); border-radius: 14px; padding: 12px; margin-bottom: 10px; }
+    .u-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
     .u-name { font-size: 14.5px; font-weight: 800; }
     .u-id { font-size: 11.5px; color: var(--muted); }
-    .badge {
-      font-size: 10.5px; font-weight: 800; padding: 3px 8px; border-radius: 999px;
-    }
+    .badge { font-size: 10.5px; font-weight: 800; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
     .badge-active { background: rgba(16,185,129,0.2); color: #34d399; }
     .badge-ban { background: rgba(239,68,68,0.2); color: #f87171; }
     .badge-pending { background: rgba(245,158,11,0.2); color: #fbbf24; }
+
     .u-stats {
       display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
       background: #1e293b; border-radius: 10px; padding: 8px; margin: 9px 0; text-align: center;
     }
     .u-stats div span { display: block; font-size: 10px; color: var(--muted); }
     .u-stats div b { font-size: 13px; color: #fff; }
-    .u-actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-    .u-btn {
-      border: none; border-radius: 8px; padding: 7px 4px; font-size: 11px;
-      font-weight: 800; cursor: pointer; color: #fff;
-    }
-    .b-bal { background: #3b82f6; }
-    .b-msg { background: #8b5cf6; }
-    .b-ban { background: #f59e0b; color: #111827; }
-    .b-del { background: #ef4444; }
 
-    /* Withdraw Filter */
-    .filter-row { display: flex; gap: 6px; margin-bottom: 10px; }
-    .f-btn {
-      border: 1px solid var(--border); background: #0f172a; color: var(--muted);
-      padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 800; cursor: pointer;
-    }
+    .u-actions { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+    .u-btn { border: none; border-radius: 8px; padding: 7px 3px; font-size: 10.5px; font-weight: 800; cursor: pointer; color: #fff; }
+    .b-bal { background: var(--blue); }
+    .b-adj { background: #0ea5e9; }
+    .b-msg { background: var(--purple); }
+    .b-ban { background: var(--amber); color: #111827; }
+    .b-del { background: var(--red); }
+
+    .filter-row { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+    .f-btn { border: 1px solid var(--border); background: #0f172a; color: var(--muted); padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 800; cursor: pointer; }
     .f-btn.active { background: var(--amber); border-color: var(--amber); color: #111827; }
 
-    /* Toast */
     .toast {
       position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
-      background: #10b981; color: #fff; padding: 9px 18px; border-radius: 999px;
-      font-size: 12.5px; font-weight: 800; display: none; z-index: 999;
-      box-shadow: 0 6px 20px rgba(0,0,0,0.4);
+      background: var(--green); color: #fff; padding: 9px 18px; border-radius: 999px;
+      font-size: 12.5px; font-weight: 800; display: none; z-index: 999; box-shadow: 0 6px 20px rgba(0,0,0,0.4);
     }
-
-    /* Modal */
-    .overlay {
-      position: fixed; inset: 0; background: rgba(0,0,0,0.75);
-      display: none; place-items: center; padding: 16px; z-index: 500;
-    }
+    .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.75); display: none; place-items: center; padding: 16px; z-index: 500; }
     .overlay.show { display: grid; }
-    .modal {
-      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
-      padding: 16px; width: 100%; max-width: 380px;
-    }
+    .modal { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px; width: 100%; max-width: 390px; }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <!-- হেডার -->
     <div class="header">
       <div>
         <h1>Task Flex অ্যাডমিন</h1>
@@ -164,11 +116,11 @@
       </div>
       <div class="top-btns">
         <button class="btn-sm" onclick="location.href='/'">📱 অ্যাপ দেখুন</button>
+        <button class="btn-sm" onclick="syncFromServer(true)">🔄 রিফ্রেশ</button>
         <button class="btn-sm btn-danger" onclick="resetAll()">রিসেট</button>
       </div>
     </div>
 
-    <!-- লাইভ পরিসংখ্যান -->
     <div class="stats-grid">
       <div class="stat-card">
         <div class="stat-lbl">মোট মেম্বার</div>
@@ -188,7 +140,6 @@
       </div>
     </div>
 
-    <!-- আলাদা স্লট ট্যাব -->
     <div class="tabs-bar">
       <button class="tab-btn active" onclick="openSlot('users', this)">👥 ইউজার ও চ্যাট</button>
       <button class="tab-btn" onclick="openSlot('withdraw', this)">💸 উইথড্র</button>
@@ -197,16 +148,19 @@
       <button class="tab-btn" onclick="openSlot('tasks', this)">📋 টাস্ক যোগ</button>
     </div>
 
-    <!-- স্লট ১: ইউজার ম্যানেজমেন্ট ও চ্যাট -->
+    <!-- স্লট ১: ইউজার -->
     <section id="slot-users" class="slot active">
       <div class="panel">
-        <div class="panel-title">👥 ইউজার তালিকা ও ব্যালেন্স কন্ট্রোল</div>
+        <div class="panel-title">
+          <span>👥 ইউজার তালিকা ও ব্যালেন্স কন্ট্রোল</span>
+          <button class="btn-sm" onclick="openMsgModal('ALL', 'সব ইউজার')">📢 সবাইকে সতর্কবার্তা</button>
+        </div>
         <input id="userSearch" placeholder="ইউজার নাম বা Telegram ID দিয়ে খুঁজুন..." oninput="renderUsers()" />
         <div id="userListContainer" style="margin-top:10px;"></div>
       </div>
     </section>
 
-    <!-- স্লট ২: উইথড্র কন্ট্রোল -->
+    <!-- স্লট ২: উইথড্র -->
     <section id="slot-withdraw" class="slot">
       <div class="panel">
         <div class="panel-title">💸 উইথড্র রিকোয়েস্ট কন্ট্রোল</div>
@@ -220,12 +174,11 @@
       </div>
     </section>
 
-    <!-- স্লট ৩: কাজের পেমেন্ট রেট ও মিনিমাম উইথড্র -->
+    <!-- স্লট ৩: রেট -->
     <section id="slot-rates" class="slot">
       <div class="panel">
         <div class="panel-title">💰 কাজ অনুযায়ী পেমেন্ট রেট (৳)</div>
         <p class="sub-note">প্রতিটি কাজের জন্য ইউজার কত টাকা পাবে তা এখান থেকে নির্ধারণ করে সেভ করুন।</p>
-
         <div class="row-2">
           <div><label>টাস্ক (Task)</label><input id="rateTask" type="number" step="0.01" /></div>
           <div><label>মাইক্রো জব (Micro Job)</label><input id="rateMicro" type="number" step="0.01" /></div>
@@ -250,29 +203,24 @@
           <div><label>প্রতি রেফার বোনাস</label><input id="rateRefer" type="number" step="0.01" /></div>
           <div><label>মিনিমাম উইথড্র (৳)</label><input id="rateMinWd" type="number" step="1" /></div>
         </div>
-
         <button class="btn-primary" onclick="saveRates()">✅ সব রেট ও লিমিট সেভ করুন</button>
       </div>
     </section>
 
-    <!-- স্লট ৪: ডাইনামিক জয়েন গেট (৩টি স্লট) -->
+    <!-- স্লট ৪: জয়েন গেট -->
     <section id="slot-gate" class="slot">
       <div class="panel">
         <div class="panel-title">🔒 গ্রুপ ও চ্যানেল জয়েন গেট (৩টি স্লট)</div>
         <p class="sub-note">২টি লিংক দিলে অ্যাপে ২টি বাটন দেখাবে, ৩টি লিংক দিলে ৩টি দেখাবে। ফাঁকা স্লট অ্যাপে দেখাবে না।</p>
-
         <label>চ্যানেল/গ্রুপ ১ (লিংক)</label>
         <input id="g1Url" placeholder="https://t.me/smartearnbd999" />
         <input id="g1Id" placeholder="@smartearnbd999" style="margin-top:5px;" />
-
         <label>চ্যানেল/গ্রুপ ২ (লিংক)</label>
         <input id="g2Url" placeholder="https://t.me/earnify_official9" />
         <input id="g2Id" placeholder="@earnify_official9" style="margin-top:5px;" />
-
         <label>চ্যানেল/গ্রুপ ৩ (ঐচ্ছিক)</label>
         <input id="g3Url" placeholder="https://t.me/..." />
         <input id="g3Id" placeholder="@username" style="margin-top:5px;" />
-
         <div class="btn-row">
           <button class="btn-primary" onclick="saveGateSlots()">💾 লিংক সেভ করুন</button>
           <button class="btn-sm" onclick="reEnableGate()">গেট চালু করুন</button>
@@ -280,7 +228,7 @@
       </div>
     </section>
 
-    <!-- স্লট ৫: নতুন টাস্ক যোগ করুন -->
+    <!-- স্লট ৫: টাস্ক -->
     <section id="slot-tasks" class="slot">
       <div class="panel">
         <div class="panel-title">📋 নতুন Daily Task যোগ করুন</div>
@@ -295,11 +243,14 @@
     </section>
   </div>
 
-  <!-- চ্যাট / সতর্কবার্তা পাঠানোর মোডাল -->
+  <!-- মেসেজ/সতর্কবার্তা মোডাল -->
   <div id="msgModal" class="overlay">
     <div class="modal">
-      <h3 style="margin-bottom:4px;">📩 ইউজারকে মেসেজ পাঠান</h3>
-      <p id="msgTargetName" style="font-size:12px;color:var(--muted);margin-bottom:10px;"></p>
+      <h3 style="margin-bottom:4px;">📩 সতর্কবার্তা / মেসেজ পাঠান</h3>
+      <p id="msgTargetName" style="font-size:12px;color:var(--muted);margin-bottom:8px;"></p>
+      <label>শিরোনাম</label>
+      <input id="msgTitle" value="অ্যাডমিন সতর্কবার্তা" />
+      <label>মেসেজ</label>
       <textarea id="msgText" rows="3" placeholder="সতর্কবার্তা বা প্রয়োজনীয় নোটিশ লিখুন..."></textarea>
       <div class="btn-row">
         <button class="btn-sm" onclick="closeMsgModal()">বাতিল</button>
@@ -315,13 +266,17 @@
     let currentWdFilter = "pending";
     let msgTargetId = null;
 
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+    }
+
     function getDB() {
       try {
         if (window.TaskFlexStore && typeof window.TaskFlexStore.load === "function") {
           const d = window.TaskFlexStore.load();
           if (d) return ensureDefaults(d);
         }
-      } catch (e) {}
+      } catch (_) {}
       const raw = localStorage.getItem("taskflex_admin_db");
       return ensureDefaults(raw ? JSON.parse(raw) : {});
     }
@@ -332,9 +287,8 @@
         if (window.TaskFlexStore && typeof window.TaskFlexStore.save === "function") {
           window.TaskFlexStore.save(db);
         }
-      } catch (e) {}
+      } catch (_) {}
 
-      // Cloudflare KV-তে সিঙ্ক
       fetch("/api/admin/sync", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -342,7 +296,7 @@
       }).catch(() => {});
     }
 
-    async function syncFromServer() {
+    async function syncFromServer(showMsg = false) {
       try {
         const res = await fetch("/api/state", { cache: "no-store" });
         if (!res.ok) return;
@@ -350,40 +304,36 @@
         if (data && (Array.isArray(data.users) || data.settings)) {
           const merged = ensureDefaults(data);
           localStorage.setItem("taskflex_admin_db", JSON.stringify(merged));
-          renderStats();
-          renderUsers();
-          renderWithdraws();
-          loadRates();
-          loadGateSlots();
+          renderAll();
+          if (showMsg) toast("সার্ভার থেকে ডেটা আপডেট হয়েছে!");
         }
       } catch (_) {}
     }
 
     function ensureDefaults(db) {
+      db = db && typeof db === "object" ? db : {};
       db.settings = db.settings || {};
       db.settings.rates = db.settings.rates || {
         task: 5, micro: 10, social: 3, typing: 5, quiz: 4,
         adEarn: 1, ads: 2, sponsor: 3, post: 8, target: 50,
         refer: 15, minWithdraw: 100
       };
-      db.settings.joinChats = db.settings.joinChats || [
+      db.settings.joinChats = Array.isArray(db.settings.joinChats) && db.settings.joinChats.length ? db.settings.joinChats : [
         { label: "📢 অফিশিয়াল চ্যানেল ১", url: db.settings.channelUrl || "https://t.me/smartearnbd999", chatId: db.settings.channelChatId || "@smartearnbd999" },
         { label: "👥 অফিশিয়াল গ্রুপ ২", url: db.settings.groupUrl || "https://t.me/earnify_official9", chatId: db.settings.groupChatId || "@earnify_official9" }
       ];
-      db.users = db.users || [
-        {
-          id: db.user?.tgId || "5421918940",
-          name: db.user?.name || "TB Tamjid",
-          balance: Number(db.balances?.main || 0),
-          totalRefer: Number(db.referrals?.gen1Count || 0),
-          validRefer: Number(db.referrals?.gen1Active || 0),
-          banned: false,
-          unreadAlert: 0,
-          messages: []
-        }
-      ];
-      db.withdrawals = db.withdrawals || [];
-      db.dailyTasks = db.dailyTasks || [];
+      db.users = Array.isArray(db.users) ? db.users.map(u => ({
+        ...u,
+        id: String(u.id || ""),
+        name: u.name || [u.first_name, u.last_name].filter(Boolean).join(" ") || u.username || `User ${u.id}`,
+        balance: Number(u.balance ?? 0),
+        totalRefer: Number(u.referralsCount ?? u.totalRefer ?? (Array.isArray(u.referrals) ? u.referrals.length : 0)),
+        validRefer: Number(u.validRefer ?? 0),
+        banned: Boolean(u.banned ?? false),
+        inbox: Array.isArray(u.inbox) ? u.inbox : []
+      })) : [];
+      db.withdrawals = Array.isArray(db.withdrawals) ? db.withdrawals : [];
+      db.dailyTasks = Array.isArray(db.dailyTasks) ? db.dailyTasks : [];
       return db;
     }
 
@@ -418,58 +368,88 @@
       const db = getDB();
       const q = (document.getElementById("userSearch").value || "").trim().toLowerCase();
       const list = db.users.filter(u =>
-        String(u.name).toLowerCase().includes(q) || String(u.id).includes(q)
+        String(u.name).toLowerCase().includes(q) ||
+        String(u.id).toLowerCase().includes(q) ||
+        String(u.username || "").toLowerCase().includes(q)
       );
       const box = document.getElementById("userListContainer");
       if (!list.length) {
-        box.innerHTML = `<div style="text-align:center;color:var(--muted);padding:16px;font-size:13px;">কোনো ইউজার পাওয়া যায়নি।</div>`;
+        box.innerHTML = `<div style="text-align:center;color:var(--muted);padding:16px;font-size:13px;">কোনো ইউজার পাওয়া যায়নি। অ্যাপে অন্তত ১বার ঢুকে রিফ্রেশ দিন।</div>`;
         return;
       }
-      box.innerHTML = list.map(u => `
-        <div class="user-card">
-          <div class="u-top">
-            <div>
-              <div class="u-name">${u.name}</div>
-              <div class="u-id">ID: ${u.id}</div>
+      box.innerHTML = list.map(u => {
+        const unread = (u.inbox || []).filter(m => !m.read).length;
+        return `
+          <div class="user-card">
+            <div class="u-top">
+              <div>
+                <div class="u-name">${esc(u.name)} ${unread > 0 ? `<span class="badge badge-ban">🔴 ${unread} unread</span>` : ""}</div>
+                <div class="u-id">ID: ${esc(u.id)} ${u.username ? "• @" + esc(u.username) : ""}</div>
+              </div>
+              <span class="badge ${u.banned ? "badge-ban" : "badge-active"}">${u.banned ? "ব্যানড" : "অ্যাক্টিভ"}</span>
             </div>
-            <span class="badge ${u.banned ? "badge-ban" : "badge-active"}">${u.banned ? "ব্যানড" : "অ্যাক্টিভ"}</span>
+            <div class="u-stats">
+              <div><span>ব্যালেন্স</span><b>৳${Number(u.balance || 0).toFixed(2)}</b></div>
+              <div><span>মোট রেফার</span><b>${Number(u.totalRefer || 0)}</b></div>
+              <div><span>বৈধ রেফার</span><b>${Number(u.validRefer || 0)}</b></div>
+            </div>
+            <div class="u-actions">
+              <button class="u-btn b-bal" onclick="editBalance('${esc(u.id)}')">সেট ৳</button>
+              <button class="u-btn b-adj" onclick="adjustBalance('${esc(u.id)}')">+/- ৳</button>
+              <button class="u-btn b-msg" onclick="openMsgModal('${esc(u.id)}', '${esc(u.name)}')">মেসেজ</button>
+              <button class="u-btn b-ban" onclick="toggleBan('${esc(u.id)}')">${u.banned ? "আনব্যান" : "ব্যান"}</button>
+              <button class="u-btn b-del" onclick="deleteUser('${esc(u.id)}')">ডিলিট</button>
+            </div>
           </div>
-          <div class="u-stats">
-            <div><span>ব্যালেন্স</span><b>৳${Number(u.balance || 0).toFixed(2)}</b></div>
-            <div><span>মোট রেফার</span><b>${u.totalRefer || 0}</b></div>
-            <div><span>বৈধ রেফার (৫ কাজ)</span><b>${u.validRefer || 0}</b></div>
-          </div>
-          <div class="u-actions">
-            <button class="u-btn b-bal" onclick="editBalance('${u.id}')">ব্যালেন্স</button>
-            <button class="u-btn b-msg" onclick="openMsgModal('${u.id}', '${u.name}')">মেসেজ</button>
-            <button class="u-btn b-ban" onclick="toggleBan('${u.id}')">${u.banned ? "আনব্যান" : "ব্যান"}</button>
-            <button class="u-btn b-del" onclick="deleteUser('${u.id}')">ডিলিট</button>
-          </div>
-        </div>
-      `).join("");
+        `;
+      }).join("");
     }
 
-    function editBalance(id) {
+    async function userActionApi(payload) {
+      try {
+        await fetch("/api/admin/user-action", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+      } catch (_) {}
+    }
+
+    async function editBalance(id) {
       const db = getDB();
       const u = db.users.find(x => String(x.id) === String(id));
       if (!u) return;
       const val = prompt(`${u.name}-এর নতুন ব্যালেন্স (৳) লিখুন:`, u.balance);
       if (val === null || val === "" || isNaN(val)) return;
       u.balance = Number(val);
-      if (db.user && String(db.user.tgId) === String(id)) db.balances.main = u.balance;
       saveDB(db);
-      renderStats();
-      renderUsers();
+      await userActionApi({ userId: id, action: "set_balance", amount: u.balance });
+      renderAll();
+      toast("ব্যালেন্স সেট হয়েছে!");
+    }
+
+    async function adjustBalance(id) {
+      const db = getDB();
+      const u = db.users.find(x => String(x.id) === String(id));
+      if (!u) return;
+      const val = prompt(`${u.name}-এর ব্যালেন্সে কত যোগ/বিয়োগ করবেন? (যেমন: 10 বা -5)`, "10");
+      if (val === null || val === "" || isNaN(val)) return;
+      const delta = Number(val);
+      u.balance = Number((Number(u.balance || 0) + delta).toFixed(2));
+      saveDB(db);
+      await userActionApi({ userId: id, action: "adjust_balance", amount: delta });
+      renderAll();
       toast("ব্যালেন্স আপডেট হয়েছে!");
     }
 
-    function toggleBan(id) {
+    async function toggleBan(id) {
       const db = getDB();
       const u = db.users.find(x => String(x.id) === String(id));
       if (!u) return;
       u.banned = !u.banned;
       saveDB(db);
-      renderUsers();
+      await userActionApi({ userId: id, action: u.banned ? "ban" : "unban" });
+      renderAll();
       toast(u.banned ? "ইউজার ব্যান করা হয়েছে!" : "ইউজার আনব্যান হয়েছে!");
     }
 
@@ -478,33 +458,52 @@
       const db = getDB();
       db.users = db.users.filter(x => String(x.id) !== String(id));
       saveDB(db);
-      renderStats();
-      renderUsers();
+      renderAll();
       toast("ইউজার ডিলিট করা হয়েছে!");
     }
 
     function openMsgModal(id, name) {
       msgTargetId = id;
-      document.getElementById("msgTargetName").textContent = "প্রাপক: " + name + " (ID: " + id + ")";
+      document.getElementById("msgTargetName").textContent = "প্রাপক: " + name + (id === "ALL" ? "" : " (ID: " + id + ")");
+      document.getElementById("msgTitle").value = "অ্যাডমিন সতর্কবার্তা";
       document.getElementById("msgText").value = "";
       document.getElementById("msgModal").classList.add("show");
     }
-    function closeMsgModal() {
-      document.getElementById("msgModal").classList.remove("show");
-    }
-    function sendUserMessage() {
-      const txt = document.getElementById("msgText").value.trim();
-      if (!txt) return toast("মেসেজ লিখুন!");
+    function closeMsgModal() { document.getElementById("msgModal").classList.remove("show"); }
+
+    async function sendUserMessage() {
+      const title = document.getElementById("msgTitle").value.trim() || "অ্যাডমিন সতর্কবার্তা";
+      const text = document.getElementById("msgText").value.trim();
+      if (!text) return toast("মেসেজ লিখুন!");
+
+      const isAll = msgTargetId === "ALL";
       const db = getDB();
-      const u = db.users.find(x => String(x.id) === String(msgTargetId));
-      if (u) {
-        u.messages = u.messages || [];
-        u.messages.unshift({ text: txt, time: new Date().toLocaleString("bn-BD"), read: false });
-        u.unreadAlert = (u.unreadAlert || 0) + 1;
-        saveDB(db);
-      }
+      const msg = { id: "msg_" + Date.now(), title, text, type: "warning", read: false, createdAt: new Date().toISOString() };
+
+      db.users.forEach(u => {
+        if (isAll || String(u.id) === String(msgTargetId)) {
+          u.inbox = [msg, ...(u.inbox || [])];
+        }
+      });
+      saveDB(db);
+
+      try {
+        await fetch("/api/admin/send-message", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            target: isAll ? "all" : "single",
+            userId: isAll ? null : msgTargetId,
+            title,
+            text,
+            type: "warning"
+          })
+        });
+      } catch (_) {}
+
       closeMsgModal();
-      toast("মেসেজ পাঠানো হয়েছে (ইউজারের অ্যাপে লাল সিগন্যাল দেখাবে)!");
+      renderUsers();
+      toast("সতর্কবার্তা পাঠানো হয়েছে (অ্যাপের Inbox-এ লাল দেখাবে)!");
     }
 
     function setWdFilter(f, btn) {
@@ -526,8 +525,8 @@
         <div class="user-card">
           <div class="u-top">
             <div>
-              <div class="u-name">${w.name || "User"} • ৳${Number(w.amount || 0).toFixed(2)}</div>
-              <div class="u-id">${w.method || "bKash"}: ${w.number || "-"}</div>
+              <div class="u-name">${esc(w.name || "User")} • ৳${Number(w.amount || 0).toFixed(2)}</div>
+              <div class="u-id">${esc(w.method || "bKash")}: ${esc(w.number || "-")}</div>
             </div>
             <span class="badge ${w.status === "paid" ? "badge-active" : (w.status === "rejected" ? "badge-ban" : "badge-pending")}">
               ${w.status === "paid" ? "পেইড" : (w.status === "rejected" ? "রিজেক্টেড" : "পেন্ডিং")}
@@ -535,8 +534,8 @@
           </div>
           ${w.status === "pending" ? `
             <div class="btn-row">
-              <button class="btn-primary" style="margin-top:8px;" onclick="updateWd('${w.id}', 'paid')">✅ অ্যাপ্রুভ (পেইড)</button>
-              <button class="btn-sm btn-danger" style="margin-top:8px;" onclick="updateWd('${w.id}', 'rejected')">❌ রিজেক্ট ও রিফান্ড</button>
+              <button class="btn-primary" style="margin-top:8px;" onclick="updateWd('${esc(w.id)}', 'paid')">✅ অ্যাপ্রুভ (পেইড)</button>
+              <button class="btn-sm btn-danger" style="margin-top:8px;" onclick="updateWd('${esc(w.id)}', 'rejected')">❌ রিজেক্ট ও রিফান্ড</button>
             </div>
           ` : ""}
         </div>
@@ -553,71 +552,64 @@
         if (u) u.balance = Number(u.balance || 0) + Number(w.amount || 0);
       }
       saveDB(db);
-      renderStats();
-      renderWithdraws();
+      renderAll();
       toast(status === "paid" ? "উইথড্র অ্যাপ্রুভ হয়েছে!" : "রিজেক্ট ও ব্যালেন্স রিফান্ড হয়েছে!");
     }
 
     function loadRates() {
       const r = getDB().settings.rates;
-      document.getElementById("rateTask").value = r.task;
-      document.getElementById("rateMicro").value = r.micro;
-      document.getElementById("rateSocial").value = r.social;
-      document.getElementById("rateTyping").value = r.typing;
-      document.getElementById("rateQuiz").value = r.quiz;
-      document.getElementById("rateAdEarn").value = r.adEarn;
-      document.getElementById("rateAds").value = r.ads;
-      document.getElementById("rateSponsor").value = r.sponsor;
-      document.getElementById("ratePost").value = r.post;
-      document.getElementById("rateTarget").value = r.target;
-      document.getElementById("rateRefer").value = r.refer;
-      document.getElementById("rateMinWd").value = r.minWithdraw;
+      rateTask.value = r.task ?? 5;
+      rateMicro.value = r.micro ?? 10;
+      rateSocial.value = r.social ?? 3;
+      rateTyping.value = r.typing ?? 5;
+      rateQuiz.value = r.quiz ?? 4;
+      rateAdEarn.value = r.adEarn ?? 1;
+      rateAds.value = r.ads ?? 2;
+      rateSponsor.value = r.sponsor ?? 3;
+      ratePost.value = r.post ?? 8;
+      rateTarget.value = r.target ?? 50;
+      rateRefer.value = r.refer ?? 15;
+      rateMinWd.value = r.minWithdraw ?? 100;
     }
 
     function saveRates() {
       const db = getDB();
       db.settings.rates = {
-        task: Number(document.getElementById("rateTask").value || 0),
-        micro: Number(document.getElementById("rateMicro").value || 0),
-        social: Number(document.getElementById("rateSocial").value || 0),
-        typing: Number(document.getElementById("rateTyping").value || 0),
-        quiz: Number(document.getElementById("rateQuiz").value || 0),
-        adEarn: Number(document.getElementById("rateAdEarn").value || 0),
-        ads: Number(document.getElementById("rateAds").value || 0),
-        sponsor: Number(document.getElementById("rateSponsor").value || 0),
-        post: Number(document.getElementById("ratePost").value || 0),
-        target: Number(document.getElementById("rateTarget").value || 0),
-        refer: Number(document.getElementById("rateRefer").value || 0),
-        minWithdraw: Number(document.getElementById("rateMinWd").value || 0)
+        task: Number(rateTask.value || 0),
+        micro: Number(rateMicro.value || 0),
+        social: Number(rateSocial.value || 0),
+        typing: Number(rateTyping.value || 0),
+        quiz: Number(rateQuiz.value || 0),
+        adEarn: Number(rateAdEarn.value || 0),
+        ads: Number(rateAds.value || 0),
+        sponsor: Number(rateSponsor.value || 0),
+        post: Number(ratePost.value || 0),
+        target: Number(rateTarget.value || 0),
+        refer: Number(rateRefer.value || 0),
+        minWithdraw: Number(rateMinWd.value || 0)
       };
-      db.settings.gen1Bonus = db.settings.rates.refer;
       saveDB(db);
       toast("সব কাজের রেট ও মিনিমাম উইথড্র সেভ হয়েছে!");
     }
 
     function loadGateSlots() {
       const jc = getDB().settings.joinChats || [];
-      document.getElementById("g1Url").value = jc[0]?.url || "";
-      document.getElementById("g1Id").value = jc[0]?.chatId || "";
-      document.getElementById("g2Url").value = jc[1]?.url || "";
-      document.getElementById("g2Id").value = jc[1]?.chatId || "";
-      document.getElementById("g3Url").value = jc[2]?.url || "";
-      document.getElementById("g3Id").value = jc[2]?.chatId || "";
+      g1Url.value = jc[0]?.url || "";
+      g1Id.value = jc[0]?.chatId || "";
+      g2Url.value = jc[1]?.url || "";
+      g2Id.value = jc[1]?.chatId || "";
+      g3Url.value = jc[2]?.url || "";
+      g3Id.value = jc[2]?.chatId || "";
     }
 
     function saveGateSlots() {
       const db = getDB();
       const slots = [
-        { label: "📢 অফিশিয়াল চ্যানেল ১", url: document.getElementById("g1Url").value.trim(), chatId: document.getElementById("g1Id").value.trim() },
-        { label: "👥 অফিশিয়াল গ্রুপ ২", url: document.getElementById("g2Url").value.trim(), chatId: document.getElementById("g2Id").value.trim() },
-        { label: "🔗 অফিশিয়াল চ্যানেল ৩", url: document.getElementById("g3Url").value.trim(), chatId: document.getElementById("g3Id").value.trim() }
+        { label: "📢 অফিশিয়াল চ্যানেল ১", url: g1Url.value.trim(), chatId: g1Id.value.trim() },
+        { label: "👥 অফিশিয়াল গ্রুপ ২", url: g2Url.value.trim(), chatId: g2Id.value.trim() },
+        { label: "🔗 অফিশিয়াল চ্যানেল ৩", url: g3Url.value.trim(), chatId: g3Id.value.trim() }
       ].filter(x => x.url || x.chatId);
-
       db.settings.joinChats = slots;
-      db.settings.channelUrl = slots[0]?.url || "";
-      db.settings.channelChatId = slots[0]?.chatId || "";
-      db.settings.groupUrl = slots[1]?.url || "";
-      db.settings.groupChatId = slots[1]?.chatId || "";
       saveDB(db);
       toast(`মোট ${slots.length}টি জয়েন গেট স্লট সেভ হয়েছে!`);
     }
@@ -630,16 +622,14 @@
     }
 
     function addDailyTask() {
-      const title = document.getElementById("tTitle").value.trim();
-      const desc = document.getElementById("tDesc").value.trim();
-      const reward = Number(document.getElementById("tReward").value || 0);
+      const title = tTitle.value.trim();
+      const desc = tDesc.value.trim();
+      const reward = Number(tReward.value || 0);
       if (!title) return toast("টাস্কের নাম লিখুন!");
       const db = getDB();
       db.dailyTasks.unshift({ id: Date.now(), title, desc, reward });
       saveDB(db);
-      document.getElementById("tTitle").value = "";
-      document.getElementById("tDesc").value = "";
-      document.getElementById("tReward").value = "";
+      tTitle.value = ""; tDesc.value = ""; tReward.value = "";
       toast("নতুন টাস্ক যুক্ত হয়েছে!");
     }
 
@@ -649,13 +639,16 @@
       location.reload();
     }
 
-    // Init
-    renderStats();
-    renderUsers();
-    renderWithdraws();
-    loadRates();
-    loadGateSlots();
-    syncFromServer();
+    function renderAll() {
+      renderStats();
+      renderUsers();
+      renderWithdraws();
+      loadRates();
+      loadGateSlots();
+    }
+
+    renderAll();
+    syncFromServer(false);
   </script>
 </body>
 </html>
