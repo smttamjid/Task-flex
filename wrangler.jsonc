@@ -5,5 +5,11 @@
   "assets": {
     "directory": ".",
     "binding": "ASSETS"
-  }
+  },
+  "kv_namespaces": [
+    {
+      "binding": "TASKFLEX_KV",
+      "id": "c15edb800bed46b6a9e534789abfb7c8"
+    }
+  ]
 }
