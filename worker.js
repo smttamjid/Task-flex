@@ -14,6 +14,7 @@ export default {
         const body = await request.json();
         const initData = String(body.initData || "").trim();
         let userId = String(body.userId || "").trim();
+        let userSource = "body";
         const chatIds = Array.isArray(body.chatIds) ? body.chatIds : [];
 
         if (initData) {
@@ -24,6 +25,7 @@ export default {
               const tgUser = JSON.parse(userRaw);
               if (tgUser && tgUser.id) {
                 userId = String(tgUser.id);
+                userSource = "initData";
               }
             } catch (_) {}
           }
@@ -36,7 +38,7 @@ export default {
           });
         }
         if (!userId || chatIds.length === 0) {
-          return new Response(JSON.stringify({ ok: false, error: "Missing userId or chatIds" }), {
+          return new Response(JSON.stringify({ ok: false, error: "Missing userId or chatIds", userId, chatIds }), {
             status: 400,
             headers: { "Content-Type": "application/json" }
           });
@@ -58,17 +60,18 @@ export default {
             chatId: cleanId,
             status,
             joined,
-            description: data?.ok ? undefined : (data?.description || "Telegram API error")
+            error_code: data?.error_code || null,
+            description: data?.ok ? null : (data?.description || "Telegram API error")
           });
         }
 
         const allJoined = results.length > 0 && results.every((r) => r.joined);
-        return new Response(JSON.stringify({ ok: allJoined, userId, results }), {
+        return new Response(JSON.stringify({ ok: allJoined, userId, userSource, results }), {
           status: 200,
           headers: { "Content-Type": "application/json" }
         });
       } catch (err) {
-        return new Response(JSON.stringify({ ok: false, error: "Verify failed" }), {
+        return new Response(JSON.stringify({ ok: false, error: "Verify failed", detail: String(err?.message || err) }), {
           status: 500,
           headers: { "Content-Type": "application/json" }
         });
