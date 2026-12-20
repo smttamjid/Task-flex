@@ -52,9 +52,11 @@ export default {
               ? base.referralsCount
               : 0;
 
-      // সার্ভারের ব্যালেন্স থাকলে সেটা প্রাধান্য পাবে (অ্যাপের ০ দিয়ে মুছে যাবে না)
       const hasServerBalance = typeof base.balance === "number" && !Number.isNaN(base.balance);
       const balance = hasServerBalance ? Number(base.balance) : Number(u.balance ?? 0);
+
+      const baseBalances = base.balances && typeof base.balances === "object" ? base.balances : {};
+      const incomingBalances = u.balances && typeof u.balances === "object" ? u.balances : {};
 
       return {
         ...base,
@@ -63,6 +65,11 @@ export default {
         name,
         username: u.username ?? base.username ?? "",
         balance,
+        balances: {
+          ...incomingBalances,
+          ...baseBalances,
+          main: balance
+        },
         banned: Boolean(base.banned ?? u.banned ?? false),
         referralsCount,
         inbox: Array.isArray(base.inbox) ? base.inbox : (Array.isArray(u.inbox) ? u.inbox : [])
@@ -91,6 +98,54 @@ export default {
         });
       }
       return jsonResponse(state);
+    }
+
+    if (url.pathname === "/api/spin" && request.method === "POST") {
+      try {
+        const body = await request.json();
+        const uid = String(body.userId || "").trim();
+        const reward = Number(body.reward ?? 1);
+        const safeReward = Number.isFinite(reward) && reward > 0 && reward <= 10 ? Number(reward.toFixed(2)) : 1;
+
+        if (!uid) return jsonResponse({ ok: false, error: "userId required" }, 400);
+
+        const current = await getState();
+        const idx = current.users.findIndex((u) => String(u.id) === uid);
+
+        let user;
+        if (idx >= 0) {
+          user = normalizeUser(current.users[idx], body.user || {});
+        } else {
+          user = normalizeUser(null, {
+            id: uid,
+            name: body.name || `User ${uid}`,
+            username: body.username || "",
+            avatarText: body.avatarText || "TF",
+            balance: 0
+          });
+          current.users.push(user);
+        }
+
+        const currentBal = Number(user.balance ?? 0);
+        const nextBal = Number((currentBal + safeReward).toFixed(2));
+        const prevBalances = user.balances && typeof user.balances === "object" ? user.balances : {};
+
+        user.balance = nextBal;
+        user.balances = {
+          ...prevBalances,
+          main: nextBal,
+          totalIncome: Number((Number(prevBalances.totalIncome ?? 0) + safeReward).toFixed(2))
+        };
+        user.updatedAt = Date.now();
+
+        const targetIdx = current.users.findIndex((u) => String(u.id) === uid);
+        current.users[targetIdx] = user;
+
+        await env.TASKFLEX_KV.put("taskflex_state", JSON.stringify(current));
+        return jsonResponse({ ok: true, reward: safeReward, balance: nextBal, user });
+      } catch (err) {
+        return jsonResponse({ ok: false, error: "Spin failed", detail: String(err?.message || err) }, 400);
+      }
     }
 
     if (url.pathname === "/api/sync" && request.method === "POST") {
@@ -160,6 +215,9 @@ export default {
         if (action === "unban") user.banned = false;
         if (action === "adjust_balance") user.balance = Number((user.balance + amount).toFixed(2));
         if (action === "set_balance") user.balance = Number(amount.toFixed(2));
+
+        const prevBalances = user.balances && typeof user.balances === "object" ? user.balances : {};
+        user.balances = { ...prevBalances, main: user.balance };
 
         current.users[idx] = user;
         await env.TASKFLEX_KV.put("taskflex_state", JSON.stringify(current));
