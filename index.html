@@ -161,9 +161,9 @@
         <div class="avatar-ring" id="topAvatar" onclick="switchTab('profile')">TB</div>
         <div>
           <div class="user-name-txt" id="topName">TB Tamjid</div>
-          <div class="bal-pill" onclick="toggleBalance()">
+          <div class="bal-pill" onclick="switchTab('wallet')">
             <span class="bdt-circle">৳</span>
-            <span id="topBal">ব্যালেন্স দেখুন</span>
+            <span id="topBal">৳0.00</span>
           </div>
         </div>
       </div>
@@ -435,7 +435,7 @@
 
   <script src="store.js"></script>
   <script>
-    let balShown = false;
+    const balShown = true;
     let currentModalItem = null;
     let currentGenCat = "typing";
     let isVerifyingJoin = false;
@@ -656,7 +656,6 @@
     }
 
     function openSubView(v) { switchTab(v); }
-    function toggleBalance() { balShown = !balShown; const b = Number(getStore().balances.main || 0); document.getElementById("topBal").textContent = balShown ? `৳${b.toFixed(2)}` : "ব্যালেন্স দেখুন"; }
     function copyRefLink() { navigator.clipboard?.writeText(getStore().user.refLink || "").catch(() => {}); toast("রেফার লিংক কপি হয়েছে!"); }
 
     function openTaskByKey(key) {
@@ -673,8 +672,9 @@
       const proof = document.getElementById("mProof").value.trim();
       if (!proof) return toast("প্রুফ লিখুন!");
       const db = getStore();
-      db.submissions.unshift({ id: Date.now(), title: currentModalItem?.title || "টাস্ক", reward: Number(currentModalItem?.reward || 0), proof, status: "pending" });
-      saveStore(db); closeModal(); toast("টাস্ক প্রুফ জমা হয়েছে!"); render();
+      const reward = Number(currentModalItem?.reward || 0);
+      db.submissions.unshift({ id: Date.now(), title: currentModalItem?.title || "টাস্ক", reward, proof, status: "pending" });
+      saveStore(db); closeModal(); toast("টাস্ক প্রুফ জমা হয়েছে! অ্যাপ্রুভ হলে ব্যালেন্স যোগ হবে।"); render();
     }
 
     function openGeneralByCat(cat) {
@@ -690,7 +690,8 @@
       const txt = document.getElementById("genInput").value.trim();
       if (!txt) return toast("কিছু লিখুন!");
       const db = getStore();
-      db.submissions.unshift({ id: Date.now(), title: currentGenCat, reward: 0, proof: txt, status: "pending" });
+      const item = (db.generalTasks || []).find(x => x.cat === currentGenCat);
+      db.submissions.unshift({ id: Date.now(), title: item?.title || currentGenCat, reward: Number(item?.reward || 0), proof: txt, status: "pending" });
       saveStore(db); document.getElementById("genInput").value = ""; toast("সাবমিশন পাঠানো হয়েছে!");
     }
 
@@ -698,6 +699,15 @@
     function openSpin() { const db = getStore(); db.balances.main = Number(db.balances.main || 0) + 1; saveStore(db); toast("🎡 +৳1.00 যোগ হয়েছে!"); render(); }
     function openWithdrawModal() { toast("উইথড্র রিকোয়েস্ট শীঘ্রই আপডেট হচ্ছে।"); }
     function openDepositModal() { toast("ডিপোজিট অপশন শীঘ্রই আপডেট হচ্ছে।"); }
+
+    function renderTaskCards(container, items, prefix) {
+      if (!container) return;
+      container.innerHTML = (items || []).map((t, i) => {
+        const k = `${prefix}_${i}`;
+        taskLookup.set(k, t);
+        return `<div class="item-card"><div style="display:flex;justify-content:space-between;"><b>${esc(t.title)}</b><span class="reward-chip">৳${Number(t.reward || 0).toFixed(2)}</span></div><div style="font-size:12px;color:#6b7280;margin-top:5px;">${esc(t.desc)}</div><button class="act-btn" onclick="openTaskByKey('${k}')">শুরু করুন →</button></div>`;
+      }).join("");
+    }
 
     function render() {
       const db = getStore(), u = db.user, b = db.balances, s = db.settings;
@@ -707,7 +717,7 @@
       topAvatar.textContent = pAvatar.textContent = u.avatarText || "TB";
       topName.textContent = pName.textContent = u.name || "TB Tamjid";
       pHandle.textContent = `${u.username || ""} • TG ID: ${u.tgId || ""}`;
-      if (balShown) topBal.textContent = `৳${Number(b.main || 0).toFixed(2)}`;
+      topBal.textContent = `৳${Number(b.main || 0).toFixed(2)}`;
 
       noticeText.textContent = s.notice || "";
       brandBadge.textContent = s.brandName || "Task Flex";
@@ -716,10 +726,9 @@
       homeRefInput.value = teamRefInput.value = profRefInput.value = u.refLink || "";
       teamGen1Txt.textContent = `৳${Number(s.gen1Bonus || 0).toFixed(2)}`;
 
-      dailyTaskList.innerHTML = (db.dailyTasks || []).map((t, i) => {
-        const k = "daily_" + i; taskLookup.set(k, t);
-        return `<div class="item-card"><div style="display:flex;justify-content:space-between;"><b>${esc(t.title)}</b><span class="reward-chip">৳${Number(t.reward || 0).toFixed(2)}</span></div><div style="font-size:12px;color:#6b7280;margin-top:5px;">${esc(t.desc)}</div><button class="act-btn" onclick="openTaskByKey('${k}')">শুরু করুন →</button></div>`;
-      }).join("");
+      renderTaskCards(dailyTaskList, db.dailyTasks, "daily");
+      renderTaskCards(microJobList, db.microJobs, "micro");
+      renderTaskCards(socialTaskList, db.socialTasks, "social");
 
       const r = db.referrals || {};
       tTotalRef.textContent = `${r.gen1Count || 0} জন`;
