@@ -746,17 +746,48 @@
     }
 
     function openGiftCode() { if (prompt("গিফট কোড লিখুন:")) toast("কোড যাচাই করা হচ্ছে..."); }
-    function openSpin() {
+    async function openSpin() {
       const db = getStore();
+      const u = db.user || {};
+      const uid = getActiveUserId(db);
       const oldBal = Number(db.balances.main || 0);
       const delta = 1;
-      const newBal = oldBal + delta;
-      db.balances.main = newBal;
+      const optimisticBal = oldBal + delta;
+
+      db.balances.main = optimisticBal;
       db.balances.totalIncome = Number(db.balances.totalIncome || 0) + delta;
-      saveStore(db);
+      pendingSyncUntil = Date.now() + 8000;
+      saveStore(db, false);
       render();
-      animateBalanceGain(oldBal, newBal, delta);
-      toast("🎡 +৳1.00 মূল ব্যালেন্সে যোগ হয়েছে!");
+      animateBalanceGain(oldBal, optimisticBal, delta);
+      toast("🎡 +৳1.00 মূল ব্যালেন্সে যোগ হচ্ছে...");
+
+      try {
+        const res = await fetch("/api/spin", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            userId: uid,
+            reward: delta,
+            name: u.name || "",
+            username: u.username || "",
+            avatarText: u.avatarText || "TF"
+          })
+        });
+        const data = await res.json();
+        if (res.ok && data?.ok && typeof data.balance === "number") {
+          const serverBal = Number(data.balance);
+          db.balances.main = serverBal;
+          db.user.balance = serverBal;
+          if (data.user?.balances) {
+            db.balances = { ...db.balances, ...data.user.balances, main: serverBal };
+          }
+          saveStore(db, false);
+          displayedMainBal = serverBal;
+          render();
+          toast(`🎡 +৳${Number(data.reward || delta).toFixed(2)} সেভ হয়েছে!`);
+        }
+      } catch (_) {}
     }
     function openWithdrawModal() { toast("উইথড্র রিকোয়েস্ট শীঘ্রই আপডেট হচ্ছে।"); }
     function openDepositModal() { toast("ডিপোজিট অপশন শীঘ্রই আপডেট হচ্ছে।"); }
