@@ -105,7 +105,7 @@ export default {
         const body = await request.json();
         const uid = String(body.userId || "").trim();
         const reward = Number(body.reward ?? 1);
-        const safeReward = Number.isFinite(reward) && reward > 0 && reward <= 10 ? Number(reward.toFixed(2)) : 1;
+        const safeReward = Number.isFinite(reward) && reward > 0 && reward <= 100000 ? Number(reward.toFixed(2)) : 1;
 
         if (!uid) return jsonResponse({ ok: false, error: "userId required" }, 400);
 
