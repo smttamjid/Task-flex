@@ -2,208 +2,635 @@
 <html lang="bn">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Task Flex — Admin Panel</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Task Flex — অ্যাডমিন কন্ট্রোল প্যানেল</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hind Siliguri", sans-serif; }
-    body { background: #0f172a; color: #f8fafc; padding: 14px; max-width: 660px; margin: 0 auto; }
-    .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 8px; }
-    .card { background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 14px; margin-bottom: 12px; }
-    input { width: 100%; background: #0f172a; border: 1px solid #334155; color: #f8fafc; border-radius: 10px; padding: 9px 10px; margin-bottom: 8px; font-size: 13px; }
-    .btn { background: #10b981; color: #052e16; border: none; border-radius: 9px; padding: 8px 12px; font-size: 12px; font-weight: 800; cursor: pointer; }
-    .btn-red { background: #ef4444; color: #fff; }
-    .btn-ghost { background: #334155; color: #f8fafc; }
-    .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .muted { font-size: 12px; color: #94a3b8; margin-top: 3px; }
-    #toast {
-      position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
-      background: #10b981; color: #052e16; padding: 10px 16px; border-radius: 10px;
-      font-size: 13px; font-weight: 800; z-index: 9999; display: none;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-2: #0f172a;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --green: #10b981;
+      --green-dark: #059669;
+      --blue: #3b82f6;
+      --amber: #f59e0b;
+      --red: #ef4444;
+    }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 40px;
+      min-height: 100vh;
+    }
+    .wrap { max-width: 540px; margin: 0 auto; padding: 14px; }
+
+    /* Top Header */
+    .header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 14px;
+    }
+    .header h1 { font-size: 20px; font-weight: 900; color: #fff; }
+    .header p { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .top-btns { display: flex; gap: 8px; }
+    .btn-sm {
+      border: 1px solid var(--border); background: #334155; color: #fff;
+      padding: 7px 12px; border-radius: 10px; font-size: 12px; font-weight: 800; cursor: pointer;
+    }
+    .btn-danger { background: var(--red); border-color: var(--red); }
+
+    /* Stats Grid */
+    .stats-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px;
+    }
+    .stat-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px;
+    }
+    .stat-lbl { font-size: 11px; color: var(--muted); font-weight: 700; text-transform: uppercase; }
+    .stat-val { font-size: 22px; font-weight: 900; margin-top: 4px; }
+    .c-green { color: #34d399; }
+    .c-amber { color: #fbbf24; }
+    .c-blue { color: #60a5fa; }
+    .c-purple { color: #c084fc; }
+
+    /* Slot Tabs */
+    .tabs-bar {
+      display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 12px;
+      scrollbar-width: none;
+    }
+    .tabs-bar::-webkit-scrollbar { display: none; }
+    .tab-btn {
+      flex-shrink: 0; border: 1px solid var(--border); background: var(--card);
+      color: var(--muted); padding: 9px 13px; border-radius: 12px;
+      font-size: 12.5px; font-weight: 800; cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--green); border-color: var(--green); color: #fff;
+    }
+
+    /* Slot Sections */
+    .slot { display: none; }
+    .slot.active { display: block; }
+    .panel {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      padding: 14px; margin-bottom: 12px;
+    }
+    .panel-title { font-size: 15px; font-weight: 800; margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
+    .sub-note { font-size: 11.5px; color: var(--muted); margin-bottom: 10px; line-height: 1.4; }
+
+    label { display: block; font-size: 12px; font-weight: 700; color: #cbd5e1; margin: 8px 0 4px; }
+    input, textarea, select {
+      width: 100%; background: #0f172a; border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 11px; color: #fff; font-size: 13px;
+    }
+    input:focus, textarea:focus { outline: none; border-color: var(--green); }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+    .btn-primary {
+      width: 100%; border: none; border-radius: 10px; padding: 11px;
+      background: var(--green); color: #fff; font-size: 13.5px; font-weight: 800;
+      cursor: pointer; margin-top: 10px;
+    }
+    .btn-row { display: flex; gap: 8px; margin-top: 10px; }
+    .btn-row button { flex: 1; margin-top: 0; }
+
+    /* User Card */
+    .user-card {
+      background: #0f172a; border: 1px solid var(--border); border-radius: 14px;
+      padding: 12px; margin-bottom: 10px;
+    }
+    .u-top { display: flex; justify-content: space-between; align-items: center; }
+    .u-name { font-size: 14.5px; font-weight: 800; }
+    .u-id { font-size: 11.5px; color: var(--muted); }
+    .badge {
+      font-size: 10.5px; font-weight: 800; padding: 3px 8px; border-radius: 999px;
+    }
+    .badge-active { background: rgba(16,185,129,0.2); color: #34d399; }
+    .badge-ban { background: rgba(239,68,68,0.2); color: #f87171; }
+    .badge-pending { background: rgba(245,158,11,0.2); color: #fbbf24; }
+    .u-stats {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+      background: #1e293b; border-radius: 10px; padding: 8px; margin: 9px 0; text-align: center;
+    }
+    .u-stats div span { display: block; font-size: 10px; color: var(--muted); }
+    .u-stats div b { font-size: 13px; color: #fff; }
+    .u-actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .u-btn {
+      border: none; border-radius: 8px; padding: 7px 4px; font-size: 11px;
+      font-weight: 800; cursor: pointer; color: #fff;
+    }
+    .b-bal { background: #3b82f6; }
+    .b-msg { background: #8b5cf6; }
+    .b-ban { background: #f59e0b; color: #111827; }
+    .b-del { background: #ef4444; }
+
+    /* Withdraw Filter */
+    .filter-row { display: flex; gap: 6px; margin-bottom: 10px; }
+    .f-btn {
+      border: 1px solid var(--border); background: #0f172a; color: var(--muted);
+      padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 800; cursor: pointer;
+    }
+    .f-btn.active { background: var(--amber); border-color: var(--amber); color: #111827; }
+
+    /* Toast */
+    .toast {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      background: #10b981; color: #fff; padding: 9px 18px; border-radius: 999px;
+      font-size: 12.5px; font-weight: 800; display: none; z-index: 999;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.4);
+    }
+
+    /* Modal */
+    .overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.75);
+      display: none; place-items: center; padding: 16px; z-index: 500;
+    }
+    .overlay.show { display: grid; }
+    .modal {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      padding: 16px; width: 100%; max-width: 380px;
     }
   </style>
 </head>
 <body>
-  <div id="toast"></div>
-
-  <div class="top">
-    <div>
-      <h2>Task Flex Admin</h2>
-      <div class="muted">Free Mode • Join Gate লিংক, ব্যালেন্স, টাস্ক ও প্রুফ কন্ট্রোল</div>
+  <div class="wrap">
+    <!-- হেডার -->
+    <div class="header">
+      <div>
+        <h1>Task Flex অ্যাডমিন</h1>
+        <p>সম্পূর্ণ বাংলা কন্ট্রোল প্যানেল</p>
+      </div>
+      <div class="top-btns">
+        <button class="btn-sm" onclick="location.href='/'">📱 অ্যাপ দেখুন</button>
+        <button class="btn-sm btn-danger" onclick="resetAll()">রিসেট</button>
+      </div>
     </div>
-    <div style="display:flex;gap:6px;">
-      <a href="./index.html" style="text-decoration:none;"><button type="button" class="btn btn-ghost">📱 App দেখুন</button></a>
-      <button type="button" class="btn btn-red" onclick="resetStore()">রিসেট</button>
+
+    <!-- লাইভ পরিসংখ্যান -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-lbl">মোট মেম্বার</div>
+        <div class="stat-val c-blue" id="stTotalUsers">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-lbl">সব ইউজারের মোট ব্যালেন্স</div>
+        <div class="stat-val c-purple" id="stTotalBal">৳0.00</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-lbl">পেন্ডিং উইথড্র</div>
+        <div class="stat-val c-amber" id="stPendingWd">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-lbl">মোট পেইড আউট</div>
+        <div class="stat-val c-green" id="stPaidOut">৳0.00</div>
+      </div>
+    </div>
+
+    <!-- আলাদা স্লট ট্যাব -->
+    <div class="tabs-bar">
+      <button class="tab-btn active" onclick="openSlot('users', this)">👥 ইউজার ও চ্যাট</button>
+      <button class="tab-btn" onclick="openSlot('withdraw', this)">💸 উইথড্র</button>
+      <button class="tab-btn" onclick="openSlot('rates', this)">💰 কাজের রেট</button>
+      <button class="tab-btn" onclick="openSlot('gate', this)">🔒 জয়েন গেট (৩)</button>
+      <button class="tab-btn" onclick="openSlot('tasks', this)">📋 টাস্ক যোগ</button>
+    </div>
+
+    <!-- স্লট ১: ইউজার ম্যানেজমেন্ট ও চ্যাট -->
+    <section id="slot-users" class="slot active">
+      <div class="panel">
+        <div class="panel-title">👥 ইউজার তালিকা ও ব্যালেন্স কন্ট্রোল</div>
+        <input id="userSearch" placeholder="ইউজার নাম বা Telegram ID দিয়ে খুঁজুন..." oninput="renderUsers()" />
+        <div id="userListContainer" style="margin-top:10px;"></div>
+      </div>
+    </section>
+
+    <!-- স্লট ২: উইথড্র কন্ট্রোল -->
+    <section id="slot-withdraw" class="slot">
+      <div class="panel">
+        <div class="panel-title">💸 উইথড্র রিকোয়েস্ট কন্ট্রোল</div>
+        <div class="filter-row">
+          <button class="f-btn active" onclick="setWdFilter('pending', this)">পেন্ডিং</button>
+          <button class="f-btn" onclick="setWdFilter('paid', this)">পেইড</button>
+          <button class="f-btn" onclick="setWdFilter('rejected', this)">রিজেক্টেড</button>
+          <button class="f-btn" onclick="setWdFilter('all', this)">সবগুলো</button>
+        </div>
+        <div id="withdrawListContainer"></div>
+      </div>
+    </section>
+
+    <!-- স্লট ৩: কাজের পেমেন্ট রেট ও মিনিমাম উইথড্র -->
+    <section id="slot-rates" class="slot">
+      <div class="panel">
+        <div class="panel-title">💰 কাজ অনুযায়ী পেমেন্ট রেট (৳)</div>
+        <p class="sub-note">প্রতিটি কাজের জন্য ইউজার কত টাকা পাবে তা এখান থেকে নির্ধারণ করে সেভ করুন।</p>
+
+        <div class="row-2">
+          <div><label>টাস্ক (Task)</label><input id="rateTask" type="number" step="0.01" /></div>
+          <div><label>মাইক্রো জব (Micro Job)</label><input id="rateMicro" type="number" step="0.01" /></div>
+        </div>
+        <div class="row-2">
+          <div><label>ছোট কাজ (Social)</label><input id="rateSocial" type="number" step="0.01" /></div>
+          <div><label>টাইপিং জব</label><input id="rateTyping" type="number" step="0.01" /></div>
+        </div>
+        <div class="row-2">
+          <div><label>কুইজ জব</label><input id="rateQuiz" type="number" step="0.01" /></div>
+          <div><label>অ্যাড আর্ন (Ad Earn)</label><input id="rateAdEarn" type="number" step="0.01" /></div>
+        </div>
+        <div class="row-2">
+          <div><label>বিজ্ঞাপন</label><input id="rateAds" type="number" step="0.01" /></div>
+          <div><label>স্পন্সর অ্যাড</label><input id="rateSponsor" type="number" step="0.01" /></div>
+        </div>
+        <div class="row-2">
+          <div><label>পোস্ট ওয়ার্ক</label><input id="ratePost" type="number" step="0.01" /></div>
+          <div><label>টার্গেট বোনাস</label><input id="rateTarget" type="number" step="0.01" /></div>
+        </div>
+        <div class="row-2">
+          <div><label>প্রতি রেফার বোনাস</label><input id="rateRefer" type="number" step="0.01" /></div>
+          <div><label>মিনিমাম উইথড্র (৳)</label><input id="rateMinWd" type="number" step="1" /></div>
+        </div>
+
+        <button class="btn-primary" onclick="saveRates()">✅ সব রেট ও লিমিট সেভ করুন</button>
+      </div>
+    </section>
+
+    <!-- স্লট ৪: ডাইনামিক জয়েন গেট (৩টি স্লট) -->
+    <section id="slot-gate" class="slot">
+      <div class="panel">
+        <div class="panel-title">🔒 গ্রুপ ও চ্যানেল জয়েন গেট (৩টি স্লট)</div>
+        <p class="sub-note">২টি লিংক দিলে অ্যাপে ২টি বাটন দেখাবে, ৩টি লিংক দিলে ৩টি দেখাবে। ফাঁকা স্লট অ্যাপে দেখাবে না।</p>
+
+        <label>চ্যানেল/গ্রুপ ১ (লিংক)</label>
+        <input id="g1Url" placeholder="https://t.me/smartearnbd999" />
+        <input id="g1Id" placeholder="@smartearnbd999" style="margin-top:5px;" />
+
+        <label>চ্যানেল/গ্রুপ ২ (লিংক)</label>
+        <input id="g2Url" placeholder="https://t.me/earnify_official9" />
+        <input id="g2Id" placeholder="@earnify_official9" style="margin-top:5px;" />
+
+        <label>চ্যানেল/গ্রুপ ৩ (ঐচ্ছিক)</label>
+        <input id="g3Url" placeholder="https://t.me/..." />
+        <input id="g3Id" placeholder="@username" style="margin-top:5px;" />
+
+        <div class="btn-row">
+          <button class="btn-primary" onclick="saveGateSlots()">💾 লিংক সেভ করুন</button>
+          <button class="btn-sm" onclick="reEnableGate()">গেট চালু করুন</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- স্লট ৫: নতুন টাস্ক যোগ করুন -->
+    <section id="slot-tasks" class="slot">
+      <div class="panel">
+        <div class="panel-title">📋 নতুন Daily Task যোগ করুন</div>
+        <label>টাস্কের নাম</label>
+        <input id="tTitle" placeholder="যেমন: টেলিগ্রাম চ্যানেলে জয়েন করুন" />
+        <label>বিবরণ / নিয়ম</label>
+        <textarea id="tDesc" rows="2" placeholder="জয়েন করে স্ক্রিনশট/ইউজারনেম দিন..."></textarea>
+        <label>রিওয়ার্ড (৳)</label>
+        <input id="tReward" type="number" step="0.01" placeholder="5" />
+        <button class="btn-primary" onclick="addDailyTask()">+ টাস্ক যোগ করুন</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- চ্যাট / সতর্কবার্তা পাঠানোর মোডাল -->
+  <div id="msgModal" class="overlay">
+    <div class="modal">
+      <h3 style="margin-bottom:4px;">📩 ইউজারকে মেসেজ পাঠান</h3>
+      <p id="msgTargetName" style="font-size:12px;color:var(--muted);margin-bottom:10px;"></p>
+      <textarea id="msgText" rows="3" placeholder="সতর্কবার্তা বা প্রয়োজনীয় নোটিশ লিখুন..."></textarea>
+      <div class="btn-row">
+        <button class="btn-sm" onclick="closeMsgModal()">বাতিল</button>
+        <button class="btn-primary" onclick="sendUserMessage()">পাঠিয়ে দিন</button>
+      </div>
     </div>
   </div>
 
-  <div class="card">
-    <h3 style="margin-bottom:8px;">গ্রুপ ও চ্যানেল Join Gate সেটিংস</h3>
-    <input id="admChUrl" placeholder="চ্যানেল লিংক (https://t.me/...)" />
-    <input id="admChId" placeholder="চ্যানেল Chat ID বা @username (যেমন: -1001234567890)" />
-    <input id="admGrUrl" placeholder="গ্রুপ লিংক (https://t.me/...)" />
-    <input id="admGrId" placeholder="গ্রুপ Chat ID বা @username (যেমন: -1009876543210)" />
-    <button type="button" class="btn" onclick="saveGateLinks()">লিংক সেভ করুন</button>
-    <button type="button" class="btn btn-ghost" style="margin-left:6px;" onclick="resetGate()">Gate আবার চালু করুন</button>
-  </div>
+  <div id="toast" class="toast"></div>
 
-  <div class="card">
-    <h3 style="margin-bottom:8px;">ইউজার ও ব্যালেন্স কন্ট্রোল</h3>
-    <input id="admName" placeholder="ইউজার নাম" />
-    <input id="admMainBal" type="number" step="0.01" placeholder="Main Balance (৳)" />
-    <input id="admGen1Ref" type="number" placeholder="Gen 1 Refer সংখ্যা" />
-    <button type="button" class="btn" onclick="saveUser()">ইউজার তথ্য সেভ করুন</button>
-  </div>
-
-  <div class="card">
-    <h3 style="margin-bottom:8px;">নতুন Daily Task যোগ করুন</h3>
-    <input id="newTaskTitle" placeholder="টাস্কের নাম" />
-    <input id="newTaskReward" type="number" step="0.01" placeholder="রিওয়ার্ড (৳)" />
-    <button type="button" class="btn" onclick="addDailyTask()">+ যোগ করুন</button>
-  </div>
-
-  <div class="card">
-    <h3 style="margin-bottom:8px;">জমা দেওয়া প্রুফসমূহ</h3>
-    <div id="admSubs"></div>
-  </div>
-
-  <script src="../public/store.js"></script>
+  <script src="store.js"></script>
   <script>
-    const FALLBACK_KEY = "taskflex_app_v2";
+    let currentWdFilter = "pending";
+    let msgTargetId = null;
 
-    function showToast(msg, isErr = false) {
-      const el = document.getElementById("toast");
-      el.textContent = msg;
-      el.style.background = isErr ? "#ef4444" : "#10b981";
-      el.style.color = isErr ? "#fff" : "#052e16";
-      el.style.display = "block";
-      clearTimeout(window.__toastTimer);
-      window.__toastTimer = setTimeout(() => { el.style.display = "none"; }, 2600);
-    }
-
-    function getDb() {
-      if (typeof TaskFlexStore !== "undefined") {
-        return TaskFlexStore.load();
-      }
+    function getDB() {
       try {
-        const raw = localStorage.getItem(FALLBACK_KEY);
-        if (raw) return JSON.parse(raw);
+        if (window.TaskFlexStore && typeof window.TaskFlexStore.load === "function") {
+          const d = window.TaskFlexStore.load();
+          if (d) return ensureDefaults(d);
+        }
       } catch (e) {}
-      return {
-        user: { name: "TB Tamjid", channelVerified: false },
-        balances: { main: 0, job: 0, totalIncome: 0 },
-        settings: { channelUrl: "", channelChatId: "", groupUrl: "", groupChatId: "" },
-        referrals: { gen1Count: 0 },
-        dailyTasks: [],
-        submissions: []
-      };
+      const raw = localStorage.getItem("taskflex_admin_db");
+      return ensureDefaults(raw ? JSON.parse(raw) : {});
     }
 
-    function saveDb(db) {
+    function saveDB(db) {
+      localStorage.setItem("taskflex_admin_db", JSON.stringify(db));
+      try {
+        if (window.TaskFlexStore && typeof window.TaskFlexStore.save === "function") {
+          window.TaskFlexStore.save(db);
+        }
+      } catch (e) {}
+    }
+
+    function ensureDefaults(db) {
       db.settings = db.settings || {};
-      db.user = db.user || {};
-      db.balances = db.balances || {};
-      db.referrals = db.referrals || {};
-      if (typeof TaskFlexStore !== "undefined") {
-        TaskFlexStore.save(db);
-      } else {
-        localStorage.setItem(FALLBACK_KEY, JSON.stringify(db));
+      db.settings.rates = db.settings.rates || {
+        task: 5, micro: 10, social: 3, typing: 5, quiz: 4,
+        adEarn: 1, ads: 2, sponsor: 3, post: 8, target: 50,
+        refer: 15, minWithdraw: 100
+      };
+      db.settings.joinChats = db.settings.joinChats || [
+        { label: "📢 অফিশিয়াল চ্যানেল ১", url: db.settings.channelUrl || "https://t.me/smartearnbd999", chatId: db.settings.channelChatId || "@smartearnbd999" },
+        { label: "👥 অফিশিয়াল গ্রুপ ২", url: db.settings.groupUrl || "https://t.me/earnify_official9", chatId: db.settings.groupChatId || "@earnify_official9" }
+      ];
+      db.users = db.users || [
+        {
+          id: db.user?.tgId || "5421918940",
+          name: db.user?.name || "TB Tamjid",
+          balance: Number(db.balances?.main || 0),
+          totalRefer: Number(db.referrals?.gen1Count || 0),
+          validRefer: Number(db.referrals?.gen1Active || 0),
+          banned: false,
+          unreadAlert: 0,
+          messages: []
+        }
+      ];
+      db.withdrawals = db.withdrawals || [];
+      db.dailyTasks = db.dailyTasks || [];
+      return db;
+    }
+
+    function toast(txt) {
+      const el = document.getElementById("toast");
+      el.textContent = txt;
+      el.style.display = "block";
+      clearTimeout(window._at);
+      window._at = setTimeout(() => el.style.display = "none", 2500);
+    }
+
+    function openSlot(name, btn) {
+      document.querySelectorAll(".slot").forEach(s => s.classList.remove("active"));
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      document.getElementById("slot-" + name).classList.add("active");
+      btn.classList.add("active");
+    }
+
+    function renderStats() {
+      const db = getDB();
+      const totalBal = db.users.reduce((sum, u) => sum + Number(u.balance || 0), 0);
+      const pendingWd = db.withdrawals.filter(w => w.status === "pending").length;
+      const paidOut = db.withdrawals.filter(w => w.status === "paid").reduce((sum, w) => sum + Number(w.amount || 0), 0);
+
+      document.getElementById("stTotalUsers").textContent = db.users.length;
+      document.getElementById("stTotalBal").textContent = "৳" + totalBal.toFixed(2);
+      document.getElementById("stPendingWd").textContent = pendingWd;
+      document.getElementById("stPaidOut").textContent = "৳" + paidOut.toFixed(2);
+    }
+
+    function renderUsers() {
+      const db = getDB();
+      const q = (document.getElementById("userSearch").value || "").trim().toLowerCase();
+      const list = db.users.filter(u =>
+        String(u.name).toLowerCase().includes(q) || String(u.id).includes(q)
+      );
+      const box = document.getElementById("userListContainer");
+      if (!list.length) {
+        box.innerHTML = `<div style="text-align:center;color:var(--muted);padding:16px;font-size:13px;">কোনো ইউজার পাওয়া যায়নি।</div>`;
+        return;
       }
+      box.innerHTML = list.map(u => `
+        <div class="user-card">
+          <div class="u-top">
+            <div>
+              <div class="u-name">${u.name}</div>
+              <div class="u-id">ID: ${u.id}</div>
+            </div>
+            <span class="badge ${u.banned ? "badge-ban" : "badge-active"}">${u.banned ? "ব্যানড" : "অ্যাক্টিভ"}</span>
+          </div>
+          <div class="u-stats">
+            <div><span>ব্যালেন্স</span><b>৳${Number(u.balance || 0).toFixed(2)}</b></div>
+            <div><span>মোট রেফার</span><b>${u.totalRefer || 0}</b></div>
+            <div><span>বৈধ রেফার (৫ কাজ)</span><b>${u.validRefer || 0}</b></div>
+          </div>
+          <div class="u-actions">
+            <button class="u-btn b-bal" onclick="editBalance('${u.id}')">ব্যালেন্স</button>
+            <button class="u-btn b-msg" onclick="openMsgModal('${u.id}', '${u.name}')">মেসেজ</button>
+            <button class="u-btn b-ban" onclick="toggleBan('${u.id}')">${u.banned ? "আনব্যান" : "ব্যান"}</button>
+            <button class="u-btn b-del" onclick="deleteUser('${u.id}')">ডিলিট</button>
+          </div>
+        </div>
+      `).join("");
     }
 
-    function resetStore() {
-      if (typeof TaskFlexStore !== "undefined") {
-        TaskFlexStore.reset();
-      } else {
-        localStorage.removeItem(FALLBACK_KEY);
+    function editBalance(id) {
+      const db = getDB();
+      const u = db.users.find(x => String(x.id) === String(id));
+      if (!u) return;
+      const val = prompt(`${u.name}-এর নতুন ব্যালেন্স (৳) লিখুন:`, u.balance);
+      if (val === null || val === "" || isNaN(val)) return;
+      u.balance = Number(val);
+      if (db.user && String(db.user.tgId) === String(id)) db.balances.main = u.balance;
+      saveDB(db);
+      renderStats();
+      renderUsers();
+      toast("ব্যালেন্স আপডেট হয়েছে!");
+    }
+
+    function toggleBan(id) {
+      const db = getDB();
+      const u = db.users.find(x => String(x.id) === String(id));
+      if (!u) return;
+      u.banned = !u.banned;
+      saveDB(db);
+      renderUsers();
+      toast(u.banned ? "ইউজার ব্যান করা হয়েছে!" : "ইউজার আনব্যান হয়েছে!");
+    }
+
+    function deleteUser(id) {
+      if (!confirm("আপনি কি নিশ্চিত এই ইউজারকে ডিলিট করবেন?")) return;
+      const db = getDB();
+      db.users = db.users.filter(x => String(x.id) !== String(id));
+      saveDB(db);
+      renderStats();
+      renderUsers();
+      toast("ইউজার ডিলিট করা হয়েছে!");
+    }
+
+    function openMsgModal(id, name) {
+      msgTargetId = id;
+      document.getElementById("msgTargetName").textContent = "প্রাপক: " + name + " (ID: " + id + ")";
+      document.getElementById("msgText").value = "";
+      document.getElementById("msgModal").classList.add("show");
+    }
+    function closeMsgModal() {
+      document.getElementById("msgModal").classList.remove("show");
+    }
+    function sendUserMessage() {
+      const txt = document.getElementById("msgText").value.trim();
+      if (!txt) return toast("মেসেজ লিখুন!");
+      const db = getDB();
+      const u = db.users.find(x => String(x.id) === String(msgTargetId));
+      if (u) {
+        u.messages = u.messages || [];
+        u.messages.unshift({ text: txt, time: new Date().toLocaleString("bn-BD"), read: false });
+        u.unreadAlert = (u.unreadAlert || 0) + 1;
+        saveDB(db);
       }
-      renderAdm();
-      showToast("রিসেট হয়েছে!");
+      closeMsgModal();
+      toast("মেসেজ পাঠানো হয়েছে (ইউজারের অ্যাপে লাল সিগন্যাল দেখাবে)!");
     }
 
-    function saveGateLinks() {
-      const db = getDb();
-      const chUrl = document.getElementById("admChUrl").value.trim();
-      const chId = document.getElementById("admChId").value.trim();
-      const grUrl = document.getElementById("admGrUrl").value.trim();
-      const grId = document.getElementById("admGrId").value.trim();
-
-      db.settings.channelUrl = chUrl;
-      db.settings.channelChatId = chId;
-      db.settings.groupUrl = grUrl;
-      db.settings.groupChatId = grId;
-
-      saveDb(db);
-      renderAdm();
-      showToast("লিংক সেভ হয়েছে!");
+    function setWdFilter(f, btn) {
+      currentWdFilter = f;
+      document.querySelectorAll(".f-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      renderWithdraws();
     }
 
-    function resetGate() {
-      const db = getDb();
-      db.user.channelVerified = false;
-      saveDb(db);
-      showToast("Entry Join Gate আবার সক্রিয় করা হয়েছে!");
+    function renderWithdraws() {
+      const db = getDB();
+      const list = db.withdrawals.filter(w => currentWdFilter === "all" || w.status === currentWdFilter);
+      const box = document.getElementById("withdrawListContainer");
+      if (!list.length) {
+        box.innerHTML = `<div style="text-align:center;color:var(--muted);padding:16px;font-size:13px;">এই তালিকায় কোনো উইথড্র রিকোয়েস্ট নেই।</div>`;
+        return;
+      }
+      box.innerHTML = list.map(w => `
+        <div class="user-card">
+          <div class="u-top">
+            <div>
+              <div class="u-name">${w.name || "User"} • ৳${Number(w.amount || 0).toFixed(2)}</div>
+              <div class="u-id">${w.method || "bKash"}: ${w.number || "-"}</div>
+            </div>
+            <span class="badge ${w.status === "paid" ? "badge-active" : (w.status === "rejected" ? "badge-ban" : "badge-pending")}">
+              ${w.status === "paid" ? "পেইড" : (w.status === "rejected" ? "রিজেক্টেড" : "পেন্ডিং")}
+            </span>
+          </div>
+          ${w.status === "pending" ? `
+            <div class="btn-row">
+              <button class="btn-primary" style="margin-top:8px;" onclick="updateWd('${w.id}', 'paid')">✅ অ্যাপ্রুভ (পেইড)</button>
+              <button class="btn-sm btn-danger" style="margin-top:8px;" onclick="updateWd('${w.id}', 'rejected')">❌ রিজেক্ট ও রিফান্ড</button>
+            </div>
+          ` : ""}
+        </div>
+      `).join("");
     }
 
-    function saveUser() {
-      const db = getDb();
-      db.user.name = document.getElementById("admName").value.trim() || db.user.name;
-      db.balances.main = Number(document.getElementById("admMainBal").value) || 0;
-      db.referrals.gen1Count = Number(document.getElementById("admGen1Ref").value) || 0;
-      saveDb(db);
-      renderAdm();
-      showToast("ইউজার তথ্য সেভ হয়েছে!");
+    function updateWd(id, status) {
+      const db = getDB();
+      const w = db.withdrawals.find(x => String(x.id) === String(id));
+      if (!w) return;
+      w.status = status;
+      if (status === "rejected") {
+        const u = db.users.find(x => String(x.id) === String(w.userId));
+        if (u) u.balance = Number(u.balance || 0) + Number(w.amount || 0);
+      }
+      saveDB(db);
+      renderStats();
+      renderWithdraws();
+      toast(status === "paid" ? "উইথড্র অ্যাপ্রুভ হয়েছে!" : "রিজেক্ট ও ব্যালেন্স রিফান্ড হয়েছে!");
+    }
+
+    function loadRates() {
+      const r = getDB().settings.rates;
+      document.getElementById("rateTask").value = r.task;
+      document.getElementById("rateMicro").value = r.micro;
+      document.getElementById("rateSocial").value = r.social;
+      document.getElementById("rateTyping").value = r.typing;
+      document.getElementById("rateQuiz").value = r.quiz;
+      document.getElementById("rateAdEarn").value = r.adEarn;
+      document.getElementById("rateAds").value = r.ads;
+      document.getElementById("rateSponsor").value = r.sponsor;
+      document.getElementById("ratePost").value = r.post;
+      document.getElementById("rateTarget").value = r.target;
+      document.getElementById("rateRefer").value = r.refer;
+      document.getElementById("rateMinWd").value = r.minWithdraw;
+    }
+
+    function saveRates() {
+      const db = getDB();
+      db.settings.rates = {
+        task: Number(document.getElementById("rateTask").value || 0),
+        micro: Number(document.getElementById("rateMicro").value || 0),
+        social: Number(document.getElementById("rateSocial").value || 0),
+        typing: Number(document.getElementById("rateTyping").value || 0),
+        quiz: Number(document.getElementById("rateQuiz").value || 0),
+        adEarn: Number(document.getElementById("rateAdEarn").value || 0),
+        ads: Number(document.getElementById("rateAds").value || 0),
+        sponsor: Number(document.getElementById("rateSponsor").value || 0),
+        post: Number(document.getElementById("ratePost").value || 0),
+        target: Number(document.getElementById("rateTarget").value || 0),
+        refer: Number(document.getElementById("rateRefer").value || 0),
+        minWithdraw: Number(document.getElementById("rateMinWd").value || 0)
+      };
+      db.settings.gen1Bonus = db.settings.rates.refer;
+      saveDB(db);
+      toast("সব কাজের রেট ও মিনিমাম উইথড্র সেভ হয়েছে!");
+    }
+
+    function loadGateSlots() {
+      const jc = getDB().settings.joinChats || [];
+      document.getElementById("g1Url").value = jc[0]?.url || "";
+      document.getElementById("g1Id").value = jc[0]?.chatId || "";
+      document.getElementById("g2Url").value = jc[1]?.url || "";
+      document.getElementById("g2Id").value = jc[1]?.chatId || "";
+      document.getElementById("g3Url").value = jc[2]?.url || "";
+      document.getElementById("g3Id").value = jc[2]?.chatId || "";
+    }
+
+    function saveGateSlots() {
+      const db = getDB();
+      const slots = [
+        { label: "📢 অফিশিয়াল চ্যানেল ১", url: document.getElementById("g1Url").value.trim(), chatId: document.getElementById("g1Id").value.trim() },
+        { label: "👥 অফিশিয়াল গ্রুপ ২", url: document.getElementById("g2Url").value.trim(), chatId: document.getElementById("g2Id").value.trim() },
+        { label: "🔗 অফিশিয়াল চ্যানেল ৩", url: document.getElementById("g3Url").value.trim(), chatId: document.getElementById("g3Id").value.trim() }
+      ].filter(x => x.url || x.chatId);
+
+      db.settings.joinChats = slots;
+      db.settings.channelUrl = slots[0]?.url || "";
+      db.settings.channelChatId = slots[0]?.chatId || "";
+      db.settings.groupUrl = slots[1]?.url || "";
+      db.settings.groupChatId = slots[1]?.chatId || "";
+      saveDB(db);
+      toast(`মোট ${slots.length}টি জয়েন গেট স্লট সেভ হয়েছে!`);
+    }
+
+    function reEnableGate() {
+      const db = getDB();
+      if (db.user) db.user.channelVerified = false;
+      saveDB(db);
+      toast("জয়েন গেট আবার চালু করা হয়েছে!");
     }
 
     function addDailyTask() {
-      const title = document.getElementById("newTaskTitle").value.trim();
-      const reward = Number(document.getElementById("newTaskReward").value);
-      if (!title || !reward) {
-        showToast("নাম ও রিওয়ার্ড দিন!", true);
-        return;
-      }
-      const db = getDb();
-      db.dailyTasks = db.dailyTasks || [];
-      db.dailyTasks.push({ id: Date.now(), title, reward, desc: "নির্দেশনা অনুযায়ী ডেইলি টাস্ক সম্পন্ন করে প্রুফ দিন।" });
-      saveDb(db);
-      document.getElementById("newTaskTitle").value = "";
-      document.getElementById("newTaskReward").value = "";
-      renderAdm();
-      showToast("নতুন টাস্ক যোগ হয়েছে!");
+      const title = document.getElementById("tTitle").value.trim();
+      const desc = document.getElementById("tDesc").value.trim();
+      const reward = Number(document.getElementById("tReward").value || 0);
+      if (!title) return toast("টাস্কের নাম লিখুন!");
+      const db = getDB();
+      db.dailyTasks.unshift({ id: Date.now(), title, desc, reward });
+      saveDB(db);
+      document.getElementById("tTitle").value = "";
+      document.getElementById("tDesc").value = "";
+      document.getElementById("tReward").value = "";
+      toast("নতুন টাস্ক যুক্ত হয়েছে!");
     }
 
-    function decide(id, st) {
-      const db = getDb();
-      const s = (db.submissions || []).find(x => x.id === id);
-      if (!s || s.status !== "pending") return;
-      s.status = st;
-      if (st === "approved") {
-        db.balances.main = Number(db.balances.main || 0) + Number(s.reward || 0);
-        db.balances.job = Number(db.balances.job || 0) + Number(s.reward || 0);
-        db.balances.totalIncome = Number(db.balances.totalIncome || 0) + Number(s.reward || 0);
-      }
-      saveDb(db);
-      renderAdm();
-      showToast(st === "approved" ? "Approve হয়েছে!" : "Reject হয়েছে!");
+    function resetAll() {
+      if (!confirm("সব লোকাল ডেটা রিসেট করবেন?")) return;
+      localStorage.removeItem("taskflex_admin_db");
+      location.reload();
     }
 
-    function renderAdm() {
-      const db = getDb();
-      document.getElementById("admChUrl").value = db.settings?.channelUrl || "";
-      document.getElementById("admChId").value = db.settings?.channelChatId || "";
-      document.getElementById("admGrUrl").value = db.settings?.groupUrl || "";
-      document.getElementById("admGrId").value = db.settings?.groupChatId || "";
-      document.getElementById("admName").value = db.user?.name || "";
-      document.getElementById("admMainBal").value = db.balances?.main ?? 0;
-      document.getElementById("admGen1Ref").value = db.referrals?.gen1Count ?? 0;
-
-      const subs = db.submissions || [];
-      document.getElementById("admSubs").innerHTML = subs.length
-        ? subs.map(s => `<div style="border-top:1px solid #334155;padding:8px 0;" class="row"><div><b>${s.title}</b> (+৳${Number(s.reward || 0).toFixed(2)})<div class="muted">প্রুফ: ${s.proof} • ${s.status}</div></div>${s.status === "pending" ? `<div><button type="button" class="btn" onclick="decide(${s.id},'approved')">Approve</button> <button type="button" class="btn btn-red" onclick="decide(${s.id},'rejected')">Reject</button></div>` : ""}</div>`).join("")
-        : `<div class="muted">এখনো কোনো প্রুফ জমা পড়েনি।</div>`;
-    }
-
-    renderAdm();
+    // Init
+    renderStats();
+    renderUsers();
+    renderWithdraws();
+    loadRates();
+    loadGateSlots();
   </script>
 </body>
 </html>
