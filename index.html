@@ -50,11 +50,18 @@
     .user-name-txt { color: #ffffff; font-size: 17px; font-weight: 800; text-shadow: 0 1px 4px rgba(0,0,0,0.65); margin-bottom: 5px; }
     .bal-pill { display: inline-flex; align-items: center; gap: 7px; background: #ffffff; color: #111827; padding: 4px 13px 4px 5px; border-radius: 999px; font-size: 13px; font-weight: 700; box-shadow: 0 2px 6px rgba(0,0,0,0.2); cursor: pointer; }
     .bdt-circle { width: 22px; height: 22px; border-radius: 50%; background: var(--green); color: #fff; display: inline-grid; place-items: center; font-size: 12px; font-weight: 800; }
+
+    .top-right-group { display: flex; align-items: center; gap: 8px; }
+    .top-inbox-btn {
+      position: relative; border: none; background: #ffffff; color: #0b8447;
+      border-radius: 999px; padding: 7px 11px; font-size: 12px; font-weight: 900;
+      cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.2); display: inline-flex; align-items: center; gap: 4px;
+    }
     .top-right-badge { position: relative; cursor: pointer; }
     .tf-logo { width: 50px; height: 50px; display: block; filter: drop-shadow(0 2px 6px rgba(0,0,0,0.3)); }
     .hamburger-dot { position: absolute; right: -2px; bottom: -2px; width: 20px; height: 20px; border-radius: 50%; background: var(--green); color: #fff; border: 2px solid #fff; display: grid; place-items: center; font-size: 10px; font-weight: 800; }
 
-    .red-badge { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; border-radius: 999px; background: var(--red); color: #fff; border: 2px solid #fff; font-size: 10px; font-weight: 900; display: none; place-items: center; padding: 0 4px; }
+    .red-badge { position: absolute; top: -5px; right: -5px; min-width: 18px; height: 18px; border-radius: 999px; background: var(--red); color: #fff; border: 2px solid #fff; font-size: 10px; font-weight: 900; display: none; place-items: center; padding: 0 4px; }
     .red-badge.show { display: inline-grid; }
 
     .content { padding: 12px; }
@@ -162,19 +169,25 @@
           </div>
         </div>
       </div>
-      <div class="top-right-badge" onclick="switchTab('inbox')">
-        <svg class="tf-logo" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-label="Task Flex">
-          <defs>
-            <linearGradient id="tfBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#10b981"/><stop offset="1" stop-color="#047857"/></linearGradient>
-            <linearGradient id="tfBolt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fde047"/><stop offset="1" stop-color="#f59e0b"/></linearGradient>
-          </defs>
-          <circle cx="24" cy="24" r="22" fill="url(#tfBg)" stroke="#fff" stroke-width="2.5"/>
-          <circle cx="24" cy="24" r="17.5" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="1"/>
-          <text x="22" y="31" text-anchor="middle" font-family="Poppins, 'Segoe UI', Arial, sans-serif" font-size="21" font-weight="900" letter-spacing="-1" fill="#fff">TF</text>
-          <path d="M37 7 L30.5 19 H35.5 L32 29 L41.5 15.5 H36 L39 7 Z" fill="url(#tfBolt)" stroke="#fff" stroke-width="1" stroke-linejoin="round" transform="translate(-3,-3) scale(.82)"/>
-        </svg>
-        <div class="hamburger-dot">☰</div>
-        <span class="red-badge" id="topInboxBadge">0</span>
+
+      <div class="top-right-group">
+        <button type="button" class="top-inbox-btn" onclick="switchTab('inbox')">
+          📩 Inbox
+          <span class="red-badge" id="topInboxBadge">0</span>
+        </button>
+        <div class="top-right-badge" onclick="switchTab('profile')">
+          <svg class="tf-logo" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-label="Task Flex">
+            <defs>
+              <linearGradient id="tfBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#10b981"/><stop offset="1" stop-color="#047857"/></linearGradient>
+              <linearGradient id="tfBolt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fde047"/><stop offset="1" stop-color="#f59e0b"/></linearGradient>
+            </defs>
+            <circle cx="24" cy="24" r="22" fill="url(#tfBg)" stroke="#fff" stroke-width="2.5"/>
+            <circle cx="24" cy="24" r="17.5" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="1"/>
+            <text x="22" y="31" text-anchor="middle" font-family="Poppins, 'Segoe UI', Arial, sans-serif" font-size="21" font-weight="900" letter-spacing="-1" fill="#fff">TF</text>
+            <path d="M37 7 L30.5 19 H35.5 L32 29 L41.5 15.5 H36 L39 7 Z" fill="url(#tfBolt)" stroke="#fff" stroke-width="1" stroke-linejoin="round" transform="translate(-3,-3) scale(.82)"/>
+          </svg>
+          <div class="hamburger-dot">☰</div>
+        </div>
       </div>
     </header>
 
