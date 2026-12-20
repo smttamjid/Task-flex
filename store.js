@@ -1,18 +1,24 @@
 const TaskFlexStore = {
-  KEY: "taskflex_app_v1",
+  KEY: "taskflex_app_v2",
+  BOT_USERNAME: "taskflex_bd_bot",
+  buildRefLink(tgId) {
+    const cleanId = String(tgId || "").trim();
+    return `https://t.me/${this.BOT_USERNAME}/app?startapp=${cleanId}`;
+  },
   defaults() {
+    const tgId = "5421918940";
     return {
       user: {
         name: "TB Tamjid",
         username: "@tbtamjid",
         avatarText: "TB",
-        tgId: "5421918940",
+        tgId,
         userId: "#6110",
         referredBy: "5154141584",
         joinedDate: "05 Dec 2026, 10:43 PM",
         active: true,
         channelVerified: false,
-        refLink: "https://t.me/money_flexbot/app?startapp=5421918940"
+        refLink: this.buildRefLink(tgId)
       },
       balances: {
         main: 0.00,
@@ -29,10 +35,11 @@ const TaskFlexStore = {
       },
       settings: {
         brandName: "Task Flex",
+        botUsername: this.BOT_USERNAME,
         notice: "Task Flex-এ ছোট ছোট কাজ সম্পন্ন করে ইনকাম করুন এবং ১০০% নিশ্চিত পেমেন্ট নিন! একদম ফ্রি মেম্বারশিপ — কোনো অ্যাক্টিভেশন ফি নেই।",
         channelName: "Task Flex Official Channel & Group",
-        channelUrl: "https://t.me/moneyflex_official",
-        groupUrl: "https://t.me/moneyflex_group",
+        channelUrl: "https://t.me/taskflex_bd_bot",
+        groupUrl: "https://t.me/taskflex_bd_bot",
         gen1Bonus: 15.00,
         gen2Bonus: 10.00,
         gen3Bonus: 5.00,
@@ -74,6 +81,39 @@ const TaskFlexStore = {
       deposits: []
     };
   },
+  getRefLink(data) {
+    const tgId = data?.user?.tgId || this.defaults().user.tgId;
+    return this.buildRefLink(tgId);
+  },
+  recordReferral(memberName, memberTgId, generation = 1, active = true) {
+    const data = this.load();
+    const gen = [1, 2, 3].includes(Number(generation)) ? Number(generation) : 1;
+    const bonusMap = {
+      1: Number(data.settings.gen1Bonus || 0),
+      2: Number(data.settings.gen2Bonus || 0),
+      3: Number(data.settings.gen3Bonus || 0)
+    };
+    const bonus = bonusMap[gen];
+
+    data.referrals[`gen${gen}Count`] = Number(data.referrals[`gen${gen}Count`] || 0) + 1;
+    if (active) {
+      data.referrals[`gen${gen}Active`] = Number(data.referrals[`gen${gen}Active`] || 0) + 1;
+    }
+    data.referrals.list.unshift({
+      name: memberName,
+      tgId: String(memberTgId || ""),
+      generation: gen,
+      bonus,
+      active: Boolean(active),
+      date: new Date().toLocaleString()
+    });
+
+    data.balances.refer = Number(data.balances.refer || 0) + bonus;
+    data.balances.main = Number(data.balances.main || 0) + bonus;
+    data.balances.totalIncome = Number(data.balances.totalIncome || 0) + bonus;
+    this.save(data);
+    return data;
+  },
   load() {
     try {
       const raw = localStorage.getItem(this.KEY);
@@ -82,12 +122,19 @@ const TaskFlexStore = {
         this.save(d);
         return d;
       }
-      return JSON.parse(raw);
+      const parsed = JSON.parse(raw);
+      parsed.user = { ...this.defaults().user, ...(parsed.user || {}) };
+      parsed.settings = { ...this.defaults().settings, ...(parsed.settings || {}) };
+      parsed.user.refLink = this.buildRefLink(parsed.user.tgId);
+      return parsed;
     } catch (e) {
       return this.defaults();
     }
   },
   save(data) {
+    if (data && data.user) {
+      data.user.refLink = this.buildRefLink(data.user.tgId);
+    }
     localStorage.setItem(this.KEY, JSON.stringify(data));
   },
   reset() {
