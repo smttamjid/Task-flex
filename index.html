@@ -605,16 +605,22 @@
     } catch (e) {}
 
     function defaultStore() {
+      const tgUser = tgWebApp?.initDataUnsafe?.user;
+      const tgId = tgUser?.id ? String(tgUser.id) : "5421918940";
+      const fullName = [tgUser?.first_name, tgUser?.last_name].filter(Boolean).join(" ") || "TB Tamjid";
+      const username = tgUser?.username ? "@" + tgUser.username : "@tbtamjid";
+      const avatarText = fullName.split(" ").map(w => w[0]).join("").slice(0, 2).toUpperCase() || "TB";
+
       return {
         user: {
-          avatarText: "TB",
-          name: "TB Tamjid",
-          username: "@tbtamjid",
-          tgId: "5421918940",
+          avatarText,
+          name: fullName,
+          username,
+          tgId,
           userId: "#6110",
           referredBy: "5154141584",
           joinedDate: "05 Dec 2026, 10:43 PM",
-          refLink: "https://t.me/taskflex_bd_bot?start=5421918940",
+          refLink: `https://t.me/taskflex_bd_bot?start=${tgId}`,
           channelVerified: false,
           active: true
         },
@@ -656,12 +662,40 @@
       return defaultStore();
     }
 
-    function saveStore(db) {
+    function saveStore(db, syncToServer = true) {
       try {
         if (window.TaskFlexStore && typeof window.TaskFlexStore.save === "function") {
           window.TaskFlexStore.save(db);
         }
       } catch (e) {}
+      if (syncToServer) {
+        pushUserToServer(db);
+      }
+    }
+
+    async function pushUserToServer(db) {
+      try {
+        const u = db.user || {};
+        const b = db.balances || {};
+        const uid = String(tgWebApp?.initDataUnsafe?.user?.id || u.tgId || "5421918940");
+        const payloadUser = {
+          id: uid,
+          tgId: uid,
+          name: u.name || "TB Tamjid",
+          username: u.username || "",
+          avatarText: u.avatarText || "TB",
+          balance: Number(b.main || 0),
+          balances: { ...b },
+          active: u.active !== false,
+          updatedAt: Date.now()
+        };
+
+        await fetch("/api/sync", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ user: payloadUser })
+        });
+      } catch (_) {}
     }
 
     function toast(msg) {
@@ -818,7 +852,7 @@
           if (isManualClick) toast("✅ সবগুলোতে জয়েন ভেরিফিকেশন সম্পন্ন! স্বাগতম।");
         } else {
           db.user.channelVerified = false;
-          saveStore(db);
+          saveStore(db, false);
           renderGateLinks(chats, data?.results || []);
           gate?.classList.remove("hidden");
           if (statusEl) {
@@ -861,7 +895,7 @@
     function reopenJoinGate() {
       const db = getStore();
       db.user.channelVerified = false;
-      saveStore(db);
+      saveStore(db, false);
       renderGateLinks(getRequiredChats(db.settings));
       document.getElementById("joinGate")?.classList.remove("hidden");
       const st = document.getElementById("gateStatus");
@@ -1108,18 +1142,23 @@
         if (!data || (!Array.isArray(data.users) && !data.settings)) return;
 
         localStorage.setItem("taskflex_admin_db", JSON.stringify(data));
-        saveStore(data);
 
         const current = getStore();
+        if (data.settings && typeof data.settings === "object") {
+          current.settings = { ...current.settings, ...data.settings };
+        }
+
         const tgId = String(tgWebApp?.initDataUnsafe?.user?.id || current.user?.tgId || "5421918940");
         const matchedUser = Array.isArray(data.users)
-          ? data.users.find((u) => String(u.id) === tgId)
+          ? data.users.find((u) => String(u.id) === tgId || String(u.tgId) === tgId)
           : null;
 
         if (matchedUser) {
           current.balances = current.balances || {};
-          current.balances.main = Number(matchedUser.balance || 0);
-          saveStore(current);
+          current.balances.main = Number(matchedUser.balance ?? current.balances.main ?? 0);
+          saveStore(current, false);
+        } else {
+          saveStore(current, true);
         }
 
         render();
@@ -1127,6 +1166,7 @@
     }
 
     render();
+    pushUserToServer(getStore());
     checkGateState();
     syncAppFromServer();
     setInterval(syncAppFromServer, 5000);
