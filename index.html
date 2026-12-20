@@ -90,6 +90,7 @@
       margin: 6px 0 8px;
       min-height: 18px;
       color: #4b5563;
+      word-break: break-word;
     }
     .gate-status.error { color: #dc2626; }
     .gate-status.success { color: #0b8447; }
@@ -821,11 +822,11 @@
           renderGateLinks(chats, data?.results || []);
           gate?.classList.remove("hidden");
           if (statusEl) {
-            const firstErr = (data?.results || []).find(r => r && r.description)?.description;
+            const summary = (data?.results || [])
+              .map(r => `${r.chatId}: ${r.status}${r.description ? ` (${r.description})` : ""}`)
+              .join(" | ");
             statusEl.className = "gate-status error";
-            statusEl.textContent = firstErr
-              ? `❌ ${firstErr}`
-              : "❌ সবকটি গ্রুপ/চ্যানেলে জয়েন পাওয়া যায়নি। লাল চিহ্নিতগুলোতে জয়েন করে আবার Verify চাপুন।";
+            statusEl.textContent = `ID ${data?.userId || userId} (${data?.userSource || "?"}) → ${summary || data?.error || "জয়েন পাওয়া যায়নি"}`;
           }
           if (isManualClick) toast("সবকটি গ্রুপে এখনো জয়েন করেননি!");
         }
