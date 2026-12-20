@@ -1,6 +1,45 @@
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    const corsHeaders = {
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type"
+    };
+
+    if (request.method === "OPTIONS") {
+      return new Response(null, { headers: corsHeaders });
+    }
+
+    // KV থেকে ডেটা পড়া
+    if (url.pathname === "/api/state" && request.method === "GET") {
+      if (!env.TASKFLEX_KV) {
+        return new Response(JSON.stringify({ ok: false, error: "TASKFLEX_KV missing" }), {
+          status: 500,
+          headers: { ...corsHeaders, "Content-Type": "application/json" }
+        });
+      }
+      const raw = await env.TASKFLEX_KV.get("taskflex_state");
+      return new Response(
+        raw || JSON.stringify({ users: [], withdrawals: [], dailyTasks: [], settings: {} }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // অ্যাডমিন থেকে KV-তে ডেটা সেভ করা
+    if (url.pathname === "/api/admin/sync" && request.method === "POST") {
+      if (!env.TASKFLEX_KV) {
+        return new Response(JSON.stringify({ ok: false, error: "TASKFLEX_KV missing" }), {
+          status: 500,
+          headers: { ...corsHeaders, "Content-Type": "application/json" }
+        });
+      }
+      const body = await request.text();
+      await env.TASKFLEX_KV.put("taskflex_state", body);
+      return new Response(JSON.stringify({ ok: true }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" }
+      });
+    }
 
     if (url.pathname === "/api/verify-join") {
       if (request.method !== "POST") {
