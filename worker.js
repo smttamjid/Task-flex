@@ -11,49 +11,122 @@ export default {
       return new Response(null, { headers: corsHeaders });
     }
 
-    // KV থেকে ডেটা পড়া
-    if (url.pathname === "/api/state" && request.method === "GET") {
-      if (!env.TASKFLEX_KV) {
-        return new Response(JSON.stringify({ ok: false, error: "TASKFLEX_KV missing" }), {
-          status: 500,
-          headers: { ...corsHeaders, "Content-Type": "application/json" }
-        });
-      }
+    const jsonResponse = (data, status = 200) =>
+      new Response(JSON.stringify(data), {
+        status,
+        headers: { ...corsHeaders, "Content-Type": "application/json" }
+      });
+
+    const getState = async () => {
       const raw = await env.TASKFLEX_KV.get("taskflex_state");
-      return new Response(
-        raw || JSON.stringify({ users: [], withdrawals: [], dailyTasks: [], settings: {} }),
-        { headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      let state = {
+        users: [],
+        withdrawals: [],
+        dailyTasks: [],
+        settings: {},
+        messages: []
+      };
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw);
+          state = { ...state, ...parsed };
+        } catch (_) {}
+      }
+      state.users = Array.isArray(state.users) ? state.users : [];
+      state.withdrawals = Array.isArray(state.withdrawals) ? state.withdrawals : [];
+      state.dailyTasks = Array.isArray(state.dailyTasks) ? state.dailyTasks : [];
+      state.messages = Array.isArray(state.messages) ? state.messages : [];
+      state.settings = state.settings && typeof state.settings === "object" ? state.settings : {};
+      return state;
+    };
+
+    const normalizeUser = (existing, incoming) => {
+      const base = existing || {};
+      const u = incoming || {};
+      const id = String(u.id || base.id || "");
+      const name =
+        u.name ||
+        [u.first_name, u.last_name].filter(Boolean).join(" ") ||
+        u.username ||
+        base.name ||
+        `User ${id}`;
+      const referralsCount =
+        typeof u.referralsCount === "number"
+          ? u.referralsCount
+          : Array.isArray(u.referrals)
+            ? u.referrals.length
+            : typeof base.referralsCount === "number"
+              ? base.referralsCount
+              : 0;
+
+      return {
+        ...base,
+        ...u,
+        id,
+        name,
+        username: u.username ?? base.username ?? "",
+        balance: Number(u.balance ?? base.balance ?? 0),
+        banned: Boolean(u.banned ?? base.banned ?? false),
+        referralsCount,
+        inbox: Array.isArray(u.inbox) ? u.inbox : (Array.isArray(base.inbox) ? base.inbox : [])
+      };
+    };
+
+    if (!env.TASKFLEX_KV && url.pathname.startsWith("/api/") && url.pathname !== "/api/verify-join") {
+      return jsonResponse({ ok: false, error: "TASKFLEX_KV missing" }, 500);
     }
 
-    // অ্যাপ থেকে ইউজার/ব্যালেন্স KV-তে সেভ করা (নতুন রুট)
-    if (url.pathname === "/api/sync" && request.method === "POST") {
-      if (!env.TASKFLEX_KV) {
-        return new Response(JSON.stringify({ ok: false, error: "TASKFLEX_KV missing" }), {
-          status: 500,
-          headers: { ...corsHeaders, "Content-Type": "application/json" }
+    // KV থেকে ডেটা পড়া
+    if (url.pathname === "/api/state" && request.method === "GET") {
+      const state = await getState();
+      const userId = url.searchParams.get("userId");
+      if (userId) {
+        const uid = String(userId);
+        const user = state.users.find((u) => String(u.id) === uid) || null;
+        const inbox = user ? (user.inbox || []) : [];
+        const unreadCount = inbox.filter((m) => !m.read).length;
+        return jsonResponse({
+          ok: true,
+          user,
+          inbox,
+          unreadCount,
+          settings: state.settings,
+          dailyTasks: state.dailyTasks
         });
       }
+      return jsonResponse(state);
+    }
 
+    // অ্যাপ থেকে ইউজার/ব্যালেন্স/রেফার KV-তে সেভ করা
+    if (url.pathname === "/api/sync" && request.method === "POST") {
       try {
         const incoming = await request.json();
-        const raw = await env.TASKFLEX_KV.get("taskflex_state");
-        const current = raw
-          ? JSON.parse(raw)
-          : { users: [], withdrawals: [], dailyTasks: [], settings: {} };
-
-        current.users = Array.isArray(current.users) ? current.users : [];
-        current.withdrawals = Array.isArray(current.withdrawals) ? current.withdrawals : [];
-        current.dailyTasks = Array.isArray(current.dailyTasks) ? current.dailyTasks : [];
-        current.settings = current.settings && typeof current.settings === "object" ? current.settings : {};
+        const current = await getState();
 
         if (incoming?.user && incoming.user.id) {
           const uid = String(incoming.user.id);
           const idx = current.users.findIndex((u) => String(u.id) === uid);
           if (idx >= 0) {
-            current.users[idx] = { ...current.users[idx], ...incoming.user };
+            current.users[idx] = normalizeUser(current.users[idx], incoming.user);
           } else {
-            current.users.push(incoming.user);
+            const newUser = normalizeUser(null, incoming.user);
+            current.users.push(newUser);
+
+            // রেফার কাউন্ট আপডেট (যদি referredBy থাকে)
+            const refBy = String(incoming.user.referredBy || incoming.user.referrerId || "").trim();
+            if (refBy && refBy !== uid) {
+              const refIdx = current.users.findIndex((u) => String(u.id) === refBy);
+              if (refIdx >= 0) {
+                const refUser = current.users[refIdx];
+                const list = Array.isArray(refUser.referrals) ? refUser.referrals : [];
+                if (!list.includes(uid)) list.push(uid);
+                current.users[refIdx] = {
+                  ...refUser,
+                  referrals: list,
+                  referralsCount: list.length
+                };
+              }
+            }
           }
         }
 
@@ -63,9 +136,9 @@ export default {
             const uid = String(u.id);
             const idx = current.users.findIndex((x) => String(x.id) === uid);
             if (idx >= 0) {
-              current.users[idx] = { ...current.users[idx], ...u };
+              current.users[idx] = normalizeUser(current.users[idx], u);
             } else {
-              current.users.push(u);
+              current.users.push(normalizeUser(null, u));
             }
           }
         }
@@ -75,38 +148,133 @@ export default {
         }
 
         await env.TASKFLEX_KV.put("taskflex_state", JSON.stringify(current));
-        return new Response(JSON.stringify({ ok: true, state: current }), {
-          headers: { ...corsHeaders, "Content-Type": "application/json" }
-        });
+        return jsonResponse({ ok: true, state: current });
       } catch (err) {
-        return new Response(JSON.stringify({ ok: false, error: "Sync failed", detail: String(err?.message || err) }), {
-          status: 400,
-          headers: { ...corsHeaders, "Content-Type": "application/json" }
-        });
+        return jsonResponse({ ok: false, error: "Sync failed", detail: String(err?.message || err) }, 400);
       }
     }
 
-    // অ্যাডমিন থেকে KV-তে ডেটা সেভ করা
+    // অ্যাডমিন থেকে পুরো স্টেট সেভ করা
     if (url.pathname === "/api/admin/sync" && request.method === "POST") {
-      if (!env.TASKFLEX_KV) {
-        return new Response(JSON.stringify({ ok: false, error: "TASKFLEX_KV missing" }), {
-          status: 500,
-          headers: { ...corsHeaders, "Content-Type": "application/json" }
-        });
+      try {
+        const bodyText = await request.text();
+        const parsed = JSON.parse(bodyText);
+        const current = await getState();
+        const merged = {
+          ...current,
+          ...parsed,
+          users: Array.isArray(parsed.users)
+            ? parsed.users.map((u) => normalizeUser(null, u))
+            : current.users
+        };
+        await env.TASKFLEX_KV.put("taskflex_state", JSON.stringify(merged));
+        return jsonResponse({ ok: true, state: merged });
+      } catch (err) {
+        return jsonResponse({ ok: false, error: "Invalid admin sync payload" }, 400);
       }
-      const body = await request.text();
-      await env.TASKFLEX_KV.put("taskflex_state", body);
-      return new Response(JSON.stringify({ ok: true }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" }
-      });
     }
 
+    // অ্যাডমিন থেকে ইউজার Ban / Unban ও ব্যালেন্স কমানো/বাড়ানো
+    if (url.pathname === "/api/admin/user-action" && request.method === "POST") {
+      try {
+        const body = await request.json();
+        const uid = String(body.userId || "").trim();
+        const action = String(body.action || "").trim(); // "ban" | "unban" | "adjust_balance" | "set_balance"
+        const amount = Number(body.amount ?? 0);
+
+        const current = await getState();
+        const idx = current.users.findIndex((u) => String(u.id) === uid);
+        if (idx < 0) {
+          return jsonResponse({ ok: false, error: "User not found" }, 404);
+        }
+
+        const user = normalizeUser(current.users[idx], {});
+        if (action === "ban") user.banned = true;
+        if (action === "unban") user.banned = false;
+        if (action === "adjust_balance") user.balance = Number((user.balance + amount).toFixed(2));
+        if (action === "set_balance") user.balance = Number(amount.toFixed(2));
+
+        current.users[idx] = user;
+        await env.TASKFLEX_KV.put("taskflex_state", JSON.stringify(current));
+        return jsonResponse({ ok: true, user });
+      } catch (err) {
+        return jsonResponse({ ok: false, error: "Action failed" }, 400);
+      }
+    }
+
+    // অ্যাডমিন থেকে ইউজার বা সবাইকে Inbox মেসেজ / সতর্কবার্তা পাঠানো
+    if (url.pathname === "/api/admin/send-message" && request.method === "POST") {
+      try {
+        const body = await request.json();
+        const target = String(body.target || "single").trim(); // "single" | "all"
+        const userId = String(body.userId || "").trim();
+        const title = String(body.title || "অ্যাডমিন সতর্কবার্তা").trim();
+        const text = String(body.text || "").trim();
+        const type = String(body.type || "warning").trim(); // "warning" | "info"
+
+        if (!text) {
+          return jsonResponse({ ok: false, error: "Message text required" }, 400);
+        }
+
+        const msg = {
+          id: "msg_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
+          title,
+          text,
+          type,
+          read: false,
+          createdAt: new Date().toISOString()
+        };
+
+        const current = await getState();
+        current.users = current.users.map((rawUser) => {
+          const u = normalizeUser(rawUser, {});
+          if (target === "all" || String(u.id) === userId) {
+            u.inbox = [msg, ...(u.inbox || [])];
+          }
+          return u;
+        });
+
+        current.messages.unshift({ ...msg, target, userId: target === "all" ? null : userId });
+        await env.TASKFLEX_KV.put("taskflex_state", JSON.stringify(current));
+        return jsonResponse({ ok: true, message: msg });
+      } catch (err) {
+        return jsonResponse({ ok: false, error: "Send message failed" }, 400);
+      }
+    }
+
+    // অ্যাপে ইউজার Inbox মেসেজ দেখলে read: true করা (লাল চিহ্ন চলে যাবে)
+    if (url.pathname === "/api/inbox/read" && request.method === "POST") {
+      try {
+        const body = await request.json();
+        const uid = String(body.userId || "").trim();
+        const messageId = body.messageId ? String(body.messageId) : null;
+
+        const current = await getState();
+        const idx = current.users.findIndex((u) => String(u.id) === uid);
+        if (idx < 0) {
+          return jsonResponse({ ok: false, error: "User not found" }, 404);
+        }
+
+        const user = normalizeUser(current.users[idx], {});
+        user.inbox = (user.inbox || []).map((m) => {
+          if (!messageId || String(m.id) === messageId) {
+            return { ...m, read: true };
+          }
+          return m;
+        });
+
+        current.users[idx] = user;
+        await env.TASKFLEX_KV.put("taskflex_state", JSON.stringify(current));
+        return jsonResponse({ ok: true, inbox: user.inbox, unreadCount: user.inbox.filter((m) => !m.read).length });
+      } catch (err) {
+        return jsonResponse({ ok: false, error: "Read update failed" }, 400);
+      }
+    }
+
+    // Telegram চ্যানেল/গ্রুপ জয়েন যাচাই
     if (url.pathname === "/api/verify-join") {
       if (request.method !== "POST") {
-        return new Response(JSON.stringify({ ok: false, error: "Method not allowed" }), {
-          status: 405,
-          headers: { "Content-Type": "application/json" }
-        });
+        return jsonResponse({ ok: false, error: "Method not allowed" }, 405);
       }
 
       try {
@@ -131,16 +299,10 @@ export default {
         }
 
         if (!env.BOT_TOKEN) {
-          return new Response(JSON.stringify({ ok: false, error: "BOT_TOKEN missing" }), {
-            status: 500,
-            headers: { "Content-Type": "application/json" }
-          });
+          return jsonResponse({ ok: false, error: "BOT_TOKEN missing" }, 500);
         }
         if (!userId || chatIds.length === 0) {
-          return new Response(JSON.stringify({ ok: false, error: "Missing userId or chatIds", userId, chatIds }), {
-            status: 400,
-            headers: { "Content-Type": "application/json" }
-          });
+          return jsonResponse({ ok: false, error: "Missing userId or chatIds", userId, chatIds }, 400);
         }
 
         const results = [];
@@ -165,15 +327,9 @@ export default {
         }
 
         const allJoined = results.length > 0 && results.every((r) => r.joined);
-        return new Response(JSON.stringify({ ok: allJoined, userId, userSource, results }), {
-          status: 200,
-          headers: { "Content-Type": "application/json" }
-        });
+        return jsonResponse({ ok: allJoined, userId, userSource, results });
       } catch (err) {
-        return new Response(JSON.stringify({ ok: false, error: "Verify failed", detail: String(err?.message || err) }), {
-          status: 500,
-          headers: { "Content-Type": "application/json" }
-        });
+        return jsonResponse({ ok: false, error: "Verify failed", detail: String(err?.message || err) }, 500);
       }
     }
 
