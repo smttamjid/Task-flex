@@ -1,4 +1,4 @@
-const TaskFlexStore = {
+window.TaskFlexStore = {
   KEY: "taskflex_app_v2",
   BOT_USERNAME: "taskflex_bd_bot",
   API_BASE: "https://task-flex.smttamjid.workers.dev",
@@ -221,13 +221,10 @@ const TaskFlexStore = {
       if (data?.ok && data.user) {
         const rawServerBal = data.user.balance ?? data.user.balances?.main;
         const serverBal = Number(rawServerBal ?? 0);
-        const localBal = Number(current.balances.main ?? 0);
-        const finalBal = (serverBal === 0 && localBal > 0) ? localBal : serverBal;
-
         current.balances = {
           ...current.balances,
           ...(data.user.balances || {}),
-          main: finalBal
+          main: serverBal
         };
         if (data.settings && typeof data.settings === "object") {
           current.settings = { ...current.settings, ...data.settings };
