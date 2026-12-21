@@ -898,8 +898,7 @@
         if (data?.user) {
           userInbox = Array.isArray(data.user.inbox) ? data.user.inbox : [];
           const serverBal = Number(data.user.balance ?? data.user.balances?.main ?? 0);
-          const localBal = Number(current.balances.main || 0);
-          const finalBal = (serverBal === 0 && localBal > 0) ? localBal : serverBal;
+          const finalBal = serverBal;
 
           current.balances = {
             ...current.balances,
