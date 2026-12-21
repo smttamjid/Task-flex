@@ -139,7 +139,7 @@ const TaskFlexStore = {
     data.balances.refer = Number(data.balances.refer || 0) + bonus;
     data.balances.main = Number(data.balances.main || 0) + bonus;
     data.balances.totalIncome = Number(data.balances.totalIncome || 0) + bonus;
-    this.save(data);
+    this.save(data, true);
     return data;
   },
 
@@ -149,7 +149,7 @@ const TaskFlexStore = {
       const raw = localStorage.getItem(this.KEY);
       if (!raw) {
         const d = this.defaults();
-        this.save(d);
+        this.save(d, false);
         return d;
       }
       const parsed = JSON.parse(raw);
@@ -173,12 +173,14 @@ const TaskFlexStore = {
     }
   },
 
-  save(data, syncRemote = true) {
+  save(data, syncRemote = false) {
     if (!data) return;
     if (data.user) {
       data.user.refLink = this.buildRefLink(data.user.tgId);
     }
-    localStorage.setItem(this.KEY, JSON.stringify(data));
+    try {
+      localStorage.setItem(this.KEY, JSON.stringify(data));
+    } catch (_) {}
     if (syncRemote) {
       this.syncToServer(data).catch(() => {});
     }
@@ -213,15 +215,19 @@ const TaskFlexStore = {
     const uid = String(current?.user?.tgId || "").trim();
     if (!uid) return current;
     try {
-      const res = await fetch(`${this.API_BASE}/api/state?userId=${encodeURIComponent(uid)}`);
+      const res = await fetch(`${this.API_BASE}/api/state?userId=${encodeURIComponent(uid)}`, { cache: "no-store" });
       if (!res.ok) return current;
       const data = await res.json();
       if (data?.ok && data.user) {
-        const serverBal = Number(data.user.balance ?? current.balances.main ?? 0);
+        const rawServerBal = data.user.balance ?? data.user.balances?.main;
+        const serverBal = Number(rawServerBal ?? 0);
+        const localBal = Number(current.balances.main ?? 0);
+        const finalBal = (serverBal === 0 && localBal > 0) ? localBal : serverBal;
+
         current.balances = {
           ...current.balances,
           ...(data.user.balances || {}),
-          main: serverBal
+          main: finalBal
         };
         if (data.settings && typeof data.settings === "object") {
           current.settings = { ...current.settings, ...data.settings };
