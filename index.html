@@ -94,6 +94,7 @@
 
     .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
     .tile-btn { position: relative; background: var(--tile); border: 1px solid #edf2f6; border-radius: 15px; padding: 14px 6px 12px; text-align: center; cursor: pointer; }
+    .tile-btn.locked { opacity: 0.65; pointer-events: none; }
     .tile-icon { width: 44px; height: 44px; margin: 0 auto 7px; display: grid; place-items: center; font-size: 26px; }
     .tile-text { font-size: 12.5px; font-weight: 700; color: #1f2937; line-height: 1.25; }
 
@@ -242,7 +243,7 @@
 
             <div class="tile-btn" onclick="toast('টার্গেট গিফট শীঘ্রই আসছে!')"><div class="tile-icon">🎁</div><div class="tile-text">টার্গেট গিফট</div></div>
             <div class="tile-btn" onclick="openGiftCode()"><div class="tile-icon">🎀</div><div class="tile-text">গিফট কোড</div></div>
-            <div class="tile-btn" onclick="openSpin()"><div class="tile-icon">🎡</div><div class="tile-text">স্পিন</div></div>
+            <div class="tile-btn" id="spinTileBtn" onclick="openSpin()"><div class="tile-icon">🎡</div><div class="tile-text">স্পিন</div></div>
 
             <div class="tile-btn" onclick="toast('লিডারবোর্ড আপডেট হচ্ছে')"><div class="tile-icon">🏆</div><div class="tile-text">লিডারবোর্ড</div></div>
             <div class="tile-btn" onclick="toast('লিডার কার্ড সক্রিয়')"><div class="tile-icon">🪪</div><div class="tile-text">লিডার কার্ড</div></div>
@@ -449,10 +450,11 @@
 
   <script src="store.js"></script>
   <script>
-    const balShown = true;
+    const API_BASE = "https://task-flex.smttamjid.workers.dev";
     let currentModalItem = null;
     let currentGenCat = "typing";
     let isVerifyingJoin = false;
+    let isSpinning = false;
     let userInbox = [];
     let pendingSyncUntil = 0;
     let displayedMainBal = null;
@@ -469,7 +471,7 @@
       const avatarText = fullName.split(" ").map(w => w[0]).join("").slice(0, 2).toUpperCase() || "TB";
 
       return {
-        user: { avatarText, name: fullName, username, tgId, userId: "#6110", referredBy: "5154141584", joinedDate: "05 Dec 2026, 10:43 PM", refLink: `https://t.me/taskflex_bd_bot?start=${tgId}`, channelVerified: false, active: true },
+        user: { avatarText, name: fullName, username, tgId, userId: "#6110", referredBy: "5154141584", joinedDate: "05 Dec 2026, 10:43 PM", refLink: `https://t.me/taskflex_bd_bot/app?startapp=${tgId}`, channelVerified: false, active: true },
         balances: { main: 0, refer: 0, deposit: 0, totalIncome: 0, totalWithdraw: 0, totalDeposit: 0, yesterdayIncome: 0, sevenDayIncome: 0, thirtyDayIncome: 0, job: 0, hold: 0 },
         settings: { notice: "Task Flex-এ ছোট ছোট কাজ সম্পন্ন করে ইনকাম করুন এবং ১০০% নিশ্চিত পেমেন্ট নিন!", brandName: "Task Flex", gen1Bonus: 15, supportNumber: "@taskflex_support", channelUrl: "https://t.me/smartearnbd999", channelChatId: "@smartearnbd999", groupUrl: "https://t.me/earnify_official9", groupChatId: "@earnify_official9", joinChats: [] },
         referrals: { gen1Count: 0, gen1Active: 0, gen2Count: 0, gen2Active: 0, gen3Count: 0, gen3Active: 0 },
@@ -489,9 +491,13 @@
       return defaultStore();
     }
 
-    function saveStore(db, syncToServer = true) {
+    function saveStore(db, syncToServer = false) {
       try {
-        if (window.TaskFlexStore && typeof window.TaskFlexStore.save === "function") window.TaskFlexStore.save(db);
+        if (window.TaskFlexStore && typeof window.TaskFlexStore.save === "function") {
+          window.TaskFlexStore.save(db, false);
+        } else {
+          localStorage.setItem("taskflex_app_v2", JSON.stringify(db));
+        }
       } catch (e) {}
       if (syncToServer) {
         pendingSyncUntil = Date.now() + 8000;
@@ -504,7 +510,7 @@
         const u = db.user || {};
         const b = db.balances || {};
         const uid = String(tgWebApp?.initDataUnsafe?.user?.id || u.tgId || "5421918940");
-        await fetch("/api/sync", {
+        await fetch(`${API_BASE}/api/sync`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -531,7 +537,7 @@
       if (!balEl) return;
       const start = Number(fromVal || 0);
       const end = Number(toVal || 0);
-      const duration = 550;
+      const duration = 450;
       const t0 = performance.now();
 
       function step(now) {
@@ -592,7 +598,7 @@
       renderInboxBadges();
       renderInboxList();
       try {
-        await fetch("/api/inbox/read", {
+        await fetch(`${API_BASE}/api/inbox/read`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ userId: uid, messageId })
@@ -603,7 +609,7 @@
     function getActiveUserId(db) {
       const tgUser = tgWebApp?.initDataUnsafe?.user;
       if (tgUser && tgUser.id) return String(tgUser.id);
-      return String(db.user.tgId || "").trim();
+      return String(db.user.tgId || "5421918940").trim();
     }
 
     function extractChatIdFromUrl(url) {
@@ -671,10 +677,10 @@
       if (isManualClick && btn) { btn.disabled = true; btn.textContent = "⏳ যাচাই করা হচ্ছে..."; }
 
       try {
-        const res = await fetch("/api/verify-join", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId, initData, chatIds }) });
+        const res = await fetch(`${API_BASE}/api/verify-join`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId, initData, chatIds }) });
         const data = await res.json();
         if (data?.ok === true) {
-          db.user.channelVerified = true; saveStore(db);
+          db.user.channelVerified = true; saveStore(db, false);
           renderGateLinks(chats, data.results || []);
           gate?.classList.add("hidden");
           if (isManualClick) toast("✅ ভেরিফিকেশন সম্পন্ন!");
@@ -724,7 +730,7 @@
       const db = getStore();
       const reward = Number(currentModalItem?.reward || 0);
       db.submissions.unshift({ id: Date.now(), title: currentModalItem?.title || "টাস্ক", reward, proof, status: "pending" });
-      saveStore(db); closeModal(); toast("টাস্ক প্রুফ জমা হয়েছে! অ্যাপ্রুভ হলে ব্যালেন্স যোগ হবে।"); render();
+      saveStore(db, true); closeModal(); toast("টাস্ক প্রুফ জমা হয়েছে! অ্যাপ্রুভ হলে ব্যালেন্স যোগ হবে।"); render();
     }
 
     function openGeneralByCat(cat) {
@@ -742,28 +748,27 @@
       const db = getStore();
       const item = (db.generalTasks || []).find(x => x.cat === currentGenCat);
       db.submissions.unshift({ id: Date.now(), title: item?.title || currentGenCat, reward: Number(item?.reward || 0), proof: txt, status: "pending" });
-      saveStore(db); document.getElementById("genInput").value = ""; toast("সাবমিশন পাঠানো হয়েছে!");
+      saveStore(db, true); document.getElementById("genInput").value = ""; toast("সাবমিশন পাঠানো হয়েছে!");
     }
 
     function openGiftCode() { if (prompt("গিফট কোড লিখুন:")) toast("কোড যাচাই করা হচ্ছে..."); }
+
     async function openSpin() {
+      if (isSpinning) return;
+      isSpinning = true;
+      const spinTile = document.getElementById("spinTileBtn");
+      spinTile?.classList.add("locked");
+
       const db = getStore();
       const u = db.user || {};
       const uid = getActiveUserId(db);
       const oldBal = Number(db.balances.main || 0);
       const delta = 1;
-      const optimisticBal = oldBal + delta;
 
-      db.balances.main = optimisticBal;
-      db.balances.totalIncome = Number(db.balances.totalIncome || 0) + delta;
-      pendingSyncUntil = Date.now() + 8000;
-      saveStore(db, false);
-      render();
-      animateBalanceGain(oldBal, optimisticBal, delta);
-      toast("🎡 +৳1.00 মূল ব্যালেন্সে যোগ হচ্ছে...");
+      pendingSyncUntil = Date.now() + 12000;
 
       try {
-        const res = await fetch("/api/spin", {
+        const res = await fetch(`${API_BASE}/api/spin`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -771,24 +776,44 @@
             reward: delta,
             name: u.name || "",
             username: u.username || "",
-            avatarText: u.avatarText || "TF"
+            avatarText: u.avatarText || "TF",
+            user: {
+              id: uid,
+              tgId: uid,
+              name: u.name || "",
+              username: u.username || "",
+              avatarText: u.avatarText || "TF",
+              balances: db.balances
+            }
           })
         });
         const data = await res.json();
-        if (res.ok && data?.ok && typeof data.balance === "number") {
-          const serverBal = Number(data.balance);
+        if (res.ok && data?.ok) {
+          const serverBal = Number(data.balance ?? (oldBal + delta));
           db.balances.main = serverBal;
           db.user.balance = serverBal;
           if (data.user?.balances) {
             db.balances = { ...db.balances, ...data.user.balances, main: serverBal };
+          } else {
+            db.balances.totalIncome = Number((Number(db.balances.totalIncome || 0) + delta).toFixed(2));
           }
           saveStore(db, false);
-          displayedMainBal = serverBal;
           render();
+          animateBalanceGain(oldBal, serverBal, Number(data.reward || delta));
           toast(`🎡 +৳${Number(data.reward || delta).toFixed(2)} সেভ হয়েছে!`);
+        } else {
+          toast(`⚠️ সেভ হয়নি: ${data?.error || "Server error"}`);
         }
-      } catch (_) {}
+      } catch (_) {
+        toast("⚠️ নেটওয়ার্ক সমস্যা, আবার চেষ্টা করুন।");
+      } finally {
+        setTimeout(() => {
+          isSpinning = false;
+          spinTile?.classList.remove("locked");
+        }, 1200);
+      }
     }
+
     function openWithdrawModal() { toast("উইথড্র রিকোয়েস্ট শীঘ্রই আপডেট হচ্ছে।"); }
     function openDepositModal() { toast("ডিপোজিট অপশন শীঘ্রই আপডেট হচ্ছে।"); }
 
@@ -806,66 +831,76 @@
       renderGateLinks(getRequiredChats(s));
       taskLookup.clear();
 
-      topAvatar.textContent = pAvatar.textContent = u.avatarText || "TB";
-      topName.textContent = pName.textContent = u.name || "TB Tamjid";
-      pHandle.textContent = `${u.username || ""} • TG ID: ${u.tgId || ""}`;
+      const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+      const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
+
+      setText("topAvatar", u.avatarText || "TB");
+      setText("pAvatar", u.avatarText || "TB");
+      setText("topName", u.name || "TB Tamjid");
+      setText("pName", u.name || "TB Tamjid");
+      setText("pHandle", `${u.username || ""} • TG ID: ${u.tgId || ""}`);
+
       const mainVal = Number(b.main || 0);
       if (displayedMainBal === null) displayedMainBal = mainVal;
-      topBal.textContent = `৳${mainVal.toFixed(2)}`;
+      setText("topBal", `৳${mainVal.toFixed(2)}`);
 
-      noticeText.textContent = s.notice || "";
-      brandBadge.textContent = s.brandName || "Task Flex";
-      homeRefBonus.textContent = `৳${Number(s.gen1Bonus || 0).toFixed(2)}`;
-      homeTgId.textContent = u.tgId || "";
-      homeRefInput.value = teamRefInput.value = profRefInput.value = u.refLink || "";
-      teamGen1Txt.textContent = `৳${Number(s.gen1Bonus || 0).toFixed(2)}`;
+      setText("noticeText", s.notice || "");
+      setText("brandBadge", s.brandName || "Task Flex");
+      setText("homeRefBonus", `৳${Number(s.gen1Bonus || 0).toFixed(2)}`);
+      setText("homeTgId", u.tgId || "");
+      setVal("homeRefInput", u.refLink || "");
+      setVal("teamRefInput", u.refLink || "");
+      setVal("profRefInput", u.refLink || "");
+      setText("teamGen1Txt", `৳${Number(s.gen1Bonus || 0).toFixed(2)}`);
 
-      renderTaskCards(dailyTaskList, db.dailyTasks, "daily");
-      renderTaskCards(microJobList, db.microJobs, "micro");
-      renderTaskCards(socialTaskList, db.socialTasks, "social");
+      renderTaskCards(document.getElementById("dailyTaskList"), db.dailyTasks, "daily");
+      renderTaskCards(document.getElementById("microJobList"), db.microJobs, "micro");
+      renderTaskCards(document.getElementById("socialTaskList"), db.socialTasks, "social");
 
       const r = db.referrals || {};
-      tTotalRef.textContent = `${r.gen1Count || 0} জন`;
-      tTotalBonus.textContent = `৳${Number(b.refer || 0).toFixed(2)}`;
-      g1Stat.textContent = `মোট: ${r.gen1Count || 0} | অ্যাক্টিভ: ${r.gen1Active || 0}`;
-      g2Stat.textContent = `মোট: ${r.gen2Count || 0} | অ্যাক্টিভ: ${r.gen2Active || 0}`;
-      g3Stat.textContent = `মোট: ${r.gen3Count || 0} | অ্যাক্টিভ: ${r.gen3Active || 0}`;
+      setText("tTotalRef", `${r.gen1Count || 0} জন`);
+      setText("tTotalBonus", `৳${Number(b.refer || 0).toFixed(2)}`);
+      setText("g1Stat", `মোট: ${r.gen1Count || 0} | অ্যাক্টিভ: ${r.gen1Active || 0}`);
+      setText("g2Stat", `মোট: ${r.gen2Count || 0} | অ্যাক্টিভ: ${r.gen2Active || 0}`);
+      setText("g3Stat", `মোট: ${r.gen3Count || 0} | অ্যাক্টিভ: ${r.gen3Active || 0}`);
 
-      wMainBig.textContent = wMain.textContent = `৳${Number(b.main || 0).toFixed(2)}`;
-      wRefer.textContent = `৳${Number(b.refer || 0).toFixed(2)}`;
-      wDeposit.textContent = `৳${Number(b.deposit || 0).toFixed(2)}`;
-      wIncome.textContent = `৳${Number(b.totalIncome || 0).toFixed(2)}`;
-      wWithdraw.textContent = `৳${Number(b.totalWithdraw || 0).toFixed(2)}`;
-      wTotalDep.textContent = `৳${Number(b.totalDeposit || 0).toFixed(2)}`;
-      wYest.textContent = `৳${Number(b.yesterdayIncome || 0).toFixed(2)}`;
-      w7d.textContent = `৳${Number(b.sevenDayIncome || 0).toFixed(2)}`;
-      w30d.textContent = `৳${Number(b.thirtyDayIncome || 0).toFixed(2)}`;
+      setText("wMainBig", `৳${Number(b.main || 0).toFixed(2)}`);
+      setText("wMain", `৳${Number(b.main || 0).toFixed(2)}`);
+      setText("wRefer", `৳${Number(b.refer || 0).toFixed(2)}`);
+      setText("wDeposit", `৳${Number(b.deposit || 0).toFixed(2)}`);
+      setText("wIncome", `৳${Number(b.totalIncome || 0).toFixed(2)}`);
+      setText("wWithdraw", `৳${Number(b.totalWithdraw || 0).toFixed(2)}`);
+      setText("wTotalDep", `৳${Number(b.totalDeposit || 0).toFixed(2)}`);
+      setText("wYest", `৳${Number(b.yesterdayIncome || 0).toFixed(2)}`);
+      setText("w7d", `৳${Number(b.sevenDayIncome || 0).toFixed(2)}`);
+      setText("w30d", `৳${Number(b.thirtyDayIncome || 0).toFixed(2)}`);
 
-      pJobBal.textContent = `৳${Number(b.job || 0).toFixed(2)}`;
-      pRefBal.textContent = `৳${Number(b.refer || 0).toFixed(2)}`;
-      pHoldBal.textContent = `৳${Number(b.hold || 0).toFixed(2)}`;
-      pDepBal.textContent = `৳${Number(b.deposit || 0).toFixed(2)}`;
+      setText("pJobBal", `৳${Number(b.job || 0).toFixed(2)}`);
+      setText("pRefBal", `৳${Number(b.refer || 0).toFixed(2)}`);
+      setText("pHoldBal", `৳${Number(b.hold || 0).toFixed(2)}`);
+      setText("pDepBal", `৳${Number(b.deposit || 0).toFixed(2)}`);
 
-      infoUserId.textContent = u.userId || "";
-      infoTgId.textContent = u.tgId || "";
-      infoRefCount.textContent = `${r.gen1Count || 0} জন`;
-      infoRefBy.textContent = u.referredBy || "";
-      infoJoined.textContent = u.joinedDate || "";
+      setText("infoUserId", u.userId || "");
+      setText("infoTgId", u.tgId || "");
+      setText("infoRefCount", `${r.gen1Count || 0} জন`);
+      setText("infoRefBy", u.referredBy || "");
+      setText("infoJoined", u.joinedDate || "");
     }
 
     async function syncAppFromServer() {
+      if (isSpinning) return;
       try {
         const current = getStore();
         const uid = getActiveUserId(current);
-        const res = await fetch(`/api/state?userId=${encodeURIComponent(uid)}`, { cache: "no-store" });
+        const res = await fetch(`${API_BASE}/api/state?userId=${encodeURIComponent(uid)}`, { cache: "no-store" });
         if (!res.ok) return;
         const data = await res.json();
         if (data?.user) {
           userInbox = Array.isArray(data.user.inbox) ? data.user.inbox : [];
-          const serverBal = Number(data.user.balance ?? data.user.balances?.main ?? current.balances.main ?? 0);
+          const serverBal = Number(data.user.balance ?? data.user.balances?.main ?? 0);
           const inGraceWindow = Date.now() < pendingSyncUntil;
-          const keepLocalBal = inGraceWindow && Number(current.balances.main || 0) > serverBal;
-          const finalBal = keepLocalBal ? Number(current.balances.main || 0) : serverBal;
+          const localBal = Number(current.balances.main || 0);
+          const finalBal = (inGraceWindow && localBal > serverBal) ? localBal : serverBal;
 
           current.balances = {
             ...current.balances,
@@ -889,7 +924,7 @@
     render();
     checkGateState();
     syncAppFromServer();
-    setInterval(syncAppFromServer, 6000);
+    setInterval(syncAppFromServer, 10000);
   </script>
 </body>
 </html>
