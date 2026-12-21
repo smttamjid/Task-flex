@@ -476,7 +476,7 @@
         settings: { notice: "Task Flex-এ ছোট ছোট কাজ সম্পন্ন করে ইনকাম করুন এবং ১০০% নিশ্চিত পেমেন্ট নিন!", brandName: "Task Flex", gen1Bonus: 15, supportNumber: "@taskflex_support", channelUrl: "https://t.me/smartearnbd999", channelChatId: "@smartearnbd999", groupUrl: "https://t.me/earnify_official9", groupChatId: "@earnify_official9", joinChats: [] },
         referrals: { gen1Count: 0, gen1Active: 0, gen2Count: 0, gen2Active: 0, gen3Count: 0, gen3Active: 0 },
         dailyTasks: [], microJobs: [], socialTasks: [],
-        generalTasks: [{ cat: "typing", title: "⌨️ Typing Job", reward: 5, desc: "নির্ধারিত লেখা টাইপ করে প্রুফ দিন।" }],
+        generalTasks: [{ cat: "typing", title: "⌨️ Typing Job", reward: 5, desc: "নির্ধারিত লেখা টাইপ করে প্রুফ দিন." }],
         submissions: [], withdrawals: []
       };
     }
@@ -765,8 +765,6 @@
       const oldBal = Number(db.balances.main || 0);
       const delta = 1;
 
-      pendingSyncUntil = Date.now() + 12000;
-
       try {
         const res = await fetch(`${API_BASE}/api/spin`, {
           method: "POST",
@@ -888,7 +886,6 @@
     }
 
     async function syncAppFromServer() {
-      if (isSpinning) return;
       try {
         const current = getStore();
         const uid = getActiveUserId(current);
@@ -898,33 +895,40 @@
         if (data?.user) {
           userInbox = Array.isArray(data.user.inbox) ? data.user.inbox : [];
           const serverBal = Number(data.user.balance ?? data.user.balances?.main ?? 0);
-          const inGraceWindow = Date.now() < pendingSyncUntil;
-          const localBal = Number(current.balances.main || 0);
-          const finalBal = (inGraceWindow && localBal > serverBal) ? localBal : serverBal;
-
+          
+          // সার্ভারের ব্যালেন্সটি সোজাসুজি লোকাল ব্যালেন্সে বসিয়ে দেওয়া হচ্ছে
+          current.balances.main = serverBal;
           current.balances = {
             ...current.balances,
             ...(data.user.balances && typeof data.user.balances === "object" ? data.user.balances : {}),
-            main: finalBal
+            main: serverBal
           };
-          current.user.balance = finalBal;
+          current.user.balance = serverBal;
           current.referrals.gen1Count = Number(data.user.referralsCount ?? current.referrals.gen1Count ?? 0);
           saveStore(current, false);
+          render();
         }
         if (data?.settings && typeof data.settings === "object") {
           current.settings = { ...current.settings, ...data.settings };
           saveStore(current, false);
         }
-        render();
-        renderInboxBadges();
-        renderInboxList();
+        renderBadges();
       } catch (_) {}
+    }
+
+    function renderBadges() {
+      const unread = userInbox.filter(m => !m.read).length;
+      ["topInboxBadge", "tileInboxBadge"].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.textContent = String(unread);
+        el.classList.toggle("show", unread > 0);
+      });
     }
 
     render();
     checkGateState();
     syncAppFromServer();
-    setInterval(syncAppFromServer, 10000);
   </script>
 </body>
 </html>
