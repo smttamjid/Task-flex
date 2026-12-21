@@ -1,17 +1,43 @@
 const TaskFlexStore = {
   KEY: "taskflex_app_v2",
   BOT_USERNAME: "taskflex_bd_bot",
+  API_BASE: "https://task-flex.smttamjid.workers.dev",
+
   buildRefLink(tgId) {
     const cleanId = String(tgId || "").trim();
     return `https://t.me/${this.BOT_USERNAME}/app?startapp=${cleanId}`;
   },
+
+  getTelegramUser() {
+    try {
+      const tgUser = window.Telegram?.WebApp?.initDataUnsafe?.user;
+      if (tgUser && tgUser.id) {
+        const fullName = [tgUser.first_name, tgUser.last_name].filter(Boolean).join(" ").trim();
+        const initials = (fullName || tgUser.username || "TF")
+          .split(/\s+/)
+          .slice(0, 2)
+          .map((s) => s[0])
+          .join("")
+          .toUpperCase();
+        return {
+          tgId: String(tgUser.id),
+          name: fullName || `User ${tgUser.id}`,
+          username: tgUser.username ? `@${tgUser.username}` : "",
+          avatarText: initials || "TF"
+        };
+      }
+    } catch (_) {}
+    return null;
+  },
+
   defaults() {
-    const tgId = "5421918940";
+    const tg = this.getTelegramUser();
+    const tgId = tg?.tgId || "5421918940";
     return {
       user: {
-        name: "TB Tamjid",
-        username: "@tbtamjid",
-        avatarText: "TB",
+        name: tg?.name || "TB Tamjid",
+        username: tg?.username || "@tbtamjid",
+        avatarText: tg?.avatarText || "TB",
         tgId,
         userId: "#6110",
         referredBy: "5154141584",
@@ -81,10 +107,12 @@ const TaskFlexStore = {
       deposits: []
     };
   },
+
   getRefLink(data) {
     const tgId = data?.user?.tgId || this.defaults().user.tgId;
     return this.buildRefLink(tgId);
   },
+
   recordReferral(memberName, memberTgId, generation = 1, active = true) {
     const data = this.load();
     const gen = [1, 2, 3].includes(Number(generation)) ? Number(generation) : 1;
@@ -114,8 +142,10 @@ const TaskFlexStore = {
     this.save(data);
     return data;
   },
+
   load() {
     try {
+      const tg = this.getTelegramUser();
       const raw = localStorage.getItem(this.KEY);
       if (!raw) {
         const d = this.defaults();
@@ -124,7 +154,16 @@ const TaskFlexStore = {
       }
       const parsed = JSON.parse(raw);
       const defs = this.defaults();
-      parsed.user = { ...defs.user, ...(parsed.user || {}) };
+      parsed.user = {
+        ...defs.user,
+        ...(parsed.user || {}),
+        ...(tg ? {
+          tgId: tg.tgId,
+          name: tg.name,
+          username: tg.username || parsed.user?.username || "",
+          avatarText: tg.avatarText
+        } : {})
+      };
       parsed.settings = { ...defs.settings, ...(parsed.settings || {}) };
       parsed.balances = { ...defs.balances, ...(parsed.balances || {}) };
       parsed.user.refLink = this.buildRefLink(parsed.user.tgId);
@@ -133,15 +172,110 @@ const TaskFlexStore = {
       return this.defaults();
     }
   },
-  save(data) {
-    if (data && data.user) {
+
+  save(data, syncRemote = true) {
+    if (!data) return;
+    if (data.user) {
       data.user.refLink = this.buildRefLink(data.user.tgId);
     }
     localStorage.setItem(this.KEY, JSON.stringify(data));
+    if (syncRemote) {
+      this.syncToServer(data).catch(() => {});
+    }
   },
+
+  async syncToServer(data = null) {
+    const current = data || this.load();
+    const uid = String(current?.user?.tgId || "").trim();
+    if (!uid) return null;
+    const payload = {
+      user: {
+        id: uid,
+        tgId: uid,
+        name: current.user?.name || `User ${uid}`,
+        username: current.user?.username || "",
+        avatarText: current.user?.avatarText || "TF",
+        balance: Number(current.balances?.main ?? 0),
+        balances: { ...(current.balances || {}) }
+      }
+    };
+    const res = await fetch(`${this.API_BASE}/api/sync`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) return null;
+    return res.json();
+  },
+
+  async pullFromServer() {
+    const current = this.load();
+    const uid = String(current?.user?.tgId || "").trim();
+    if (!uid) return current;
+    try {
+      const res = await fetch(`${this.API_BASE}/api/state?userId=${encodeURIComponent(uid)}`);
+      if (!res.ok) return current;
+      const data = await res.json();
+      if (data?.ok && data.user) {
+        const serverBal = Number(data.user.balance ?? current.balances.main ?? 0);
+        current.balances = {
+          ...current.balances,
+          ...(data.user.balances || {}),
+          main: serverBal
+        };
+        if (data.settings && typeof data.settings === "object") {
+          current.settings = { ...current.settings, ...data.settings };
+        }
+        this.save(current, false);
+      }
+    } catch (_) {}
+    return current;
+  },
+
+  async recordSpinReward(reward = 1) {
+    const current = this.load();
+    const uid = String(current?.user?.tgId || "").trim();
+    const safeReward = Number(reward) > 0 ? Number(Number(reward).toFixed(2)) : 1;
+
+    try {
+      const res = await fetch(`${this.API_BASE}/api/spin`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userId: uid,
+          reward: safeReward,
+          name: current.user?.name,
+          username: current.user?.username,
+          avatarText: current.user?.avatarText,
+          user: {
+            id: uid,
+            tgId: uid,
+            name: current.user?.name,
+            username: current.user?.username,
+            avatarText: current.user?.avatarText,
+            balances: current.balances
+          }
+        })
+      });
+      const json = await res.json();
+      if (res.ok && json?.ok) {
+        const nextBal = Number(json.balance ?? (Number(current.balances.main || 0) + safeReward));
+        current.balances.main = nextBal;
+        current.balances.totalIncome = Number(json.user?.balances?.totalIncome ?? (Number(current.balances.totalIncome || 0) + safeReward));
+        this.save(current, false);
+        return current;
+      }
+    } catch (_) {}
+
+    current.balances.main = Number((Number(current.balances.main || 0) + safeReward).toFixed(2));
+    current.balances.totalIncome = Number((Number(current.balances.totalIncome || 0) + safeReward).toFixed(2));
+    this.save(current, true);
+    return current;
+  },
+
   reset() {
     const d = this.defaults();
-    this.save(d);
+    this.save(d, false);
     return d;
   }
 };
