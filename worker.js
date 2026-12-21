@@ -4,7 +4,7 @@ export default {
     const corsHeaders = {
       "Access-Control-Allow-Origin": "*",
       "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type"
+      "Access-Control-Allow-Headers": "Content-Type, x-admin-key"
     };
 
     if (request.method === "OPTIONS") {
@@ -17,13 +17,15 @@ export default {
         headers: { ...corsHeaders, "Content-Type": "application/json" }
       });
 
+    const isAdmin = () => !env.ADMIN_KEY || request.headers.get("x-admin-key") === env.ADMIN_KEY;
+    const deny = () => jsonResponse({ ok: false, error: "Unauthorized" }, 401);
+    const saveState = (state) => env.TASKFLEX_KV.put("taskflex_state", JSON.stringify(state));
+
     const getState = async () => {
       const raw = await env.TASKFLEX_KV.get("taskflex_state");
       let state = { users: [], withdrawals: [], dailyTasks: [], settings: {}, messages: [] };
       if (raw) {
-        try {
-          state = { ...state, ...JSON.parse(raw) };
-        } catch (_) {}
+        try { state = { ...state, ...JSON.parse(raw) }; } catch (_) {}
       }
       state.users = Array.isArray(state.users) ? state.users : [];
       state.withdrawals = Array.isArray(state.withdrawals) ? state.withdrawals : [];
@@ -44,13 +46,10 @@ export default {
         base.name ||
         `User ${id}`;
       const referralsCount =
-        typeof u.referralsCount === "number"
-          ? u.referralsCount
-          : Array.isArray(u.referrals)
-            ? u.referrals.length
-            : typeof base.referralsCount === "number"
-              ? base.referralsCount
-              : 0;
+        typeof u.referralsCount === "number" ? u.referralsCount
+        : Array.isArray(u.referrals) ? u.referrals.length
+        : typeof base.referralsCount === "number" ? base.referralsCount
+        : 0;
 
       const hasServerBalance = typeof base.balance === "number" && !Number.isNaN(base.balance);
       const balance = hasServerBalance ? Number(base.balance) : Number(u.balance ?? 0);
@@ -65,11 +64,7 @@ export default {
         name,
         username: u.username ?? base.username ?? "",
         balance,
-        balances: {
-          ...incomingBalances,
-          ...baseBalances,
-          main: balance
-        },
+        balances: { ...incomingBalances, ...baseBalances, main: balance },
         banned: Boolean(base.banned ?? u.banned ?? false),
         referralsCount,
         inbox: Array.isArray(base.inbox) ? base.inbox : (Array.isArray(u.inbox) ? u.inbox : [])
@@ -87,16 +82,16 @@ export default {
         const uid = String(userId);
         const user = state.users.find((u) => String(u.id) === uid) || null;
         const inbox = user ? (user.inbox || []) : [];
-        const unreadCount = inbox.filter((m) => !m.read).length;
         return jsonResponse({
           ok: true,
           user,
           inbox,
-          unreadCount,
+          unreadCount: inbox.filter((m) => !m.read).length,
           settings: state.settings,
           dailyTasks: state.dailyTasks
         });
       }
+      if (!isAdmin()) return deny();
       return jsonResponse(state);
     }
 
@@ -108,30 +103,28 @@ export default {
       try {
         const body = await request.json();
         const uid = String(body.userId || "").trim();
-        const reward = Number(body.reward ?? 1);
-        const safeReward = Number.isFinite(reward) && reward > 0 && reward <= 100000 ? Number(reward.toFixed(2)) : 1;
-
         if (!uid) return jsonResponse({ ok: false, error: "userId required" }, 400);
 
         const current = await getState();
         const idx = current.users.findIndex((u) => String(u.id) === uid);
+        const existing = idx >= 0 ? current.users[idx] : null;
 
-        let user;
-        if (idx >= 0) {
-          user = normalizeUser(current.users[idx], body.user || {});
-        } else {
-          user = normalizeUser(null, {
-            id: uid,
-            name: body.name || `User ${uid}`,
-            username: body.username || "",
-            avatarText: body.avatarText || "TF",
-            balance: 0
-          });
-          current.users.push(user);
+        if (existing && existing.banned) {
+          return jsonResponse({ ok: false, error: "Account banned" }, 403);
         }
 
-        const currentBal = Number(user.balance ?? 0);
-        const nextBal = Number((currentBal + safeReward).toFixed(2));
+        const cfg = Number(current.settings?.spinReward ?? 1);
+        const safeReward = Number.isFinite(cfg) && cfg > 0 && cfg <= 1000 ? Number(cfg.toFixed(2)) : 1;
+
+        const user = normalizeUser(existing, {
+          id: uid,
+          name: body.name,
+          username: body.username,
+          avatarText: body.avatarText,
+          balance: 0
+        });
+
+        const nextBal = Number((Number(user.balance || 0) + safeReward).toFixed(2));
         const prevBalances = user.balances && typeof user.balances === "object" ? user.balances : {};
 
         user.balance = nextBal;
@@ -142,10 +135,10 @@ export default {
         };
         user.updatedAt = Date.now();
 
-        const targetIdx = current.users.findIndex((u) => String(u.id) === uid);
-        current.users[targetIdx] = user;
+        if (idx >= 0) current.users[idx] = user;
+        else current.users.push(user);
 
-        await env.TASKFLEX_KV.put("taskflex_state", JSON.stringify(current));
+        await saveState(current);
         return jsonResponse({ ok: true, reward: safeReward, balance: nextBal, user });
       } catch (err) {
         return jsonResponse({ ok: false, error: "Spin failed", detail: String(err?.message || err) }, 400);
@@ -163,8 +156,7 @@ export default {
           if (idx >= 0) {
             current.users[idx] = normalizeUser(current.users[idx], incoming.user);
           } else {
-            const newUser = normalizeUser(null, { ...incoming.user, balance: Number(incoming.user.balance ?? 0) });
-            current.users.push(newUser);
+            current.users.push(normalizeUser(null, { ...incoming.user, balance: 0 }));
           }
         }
 
@@ -172,32 +164,27 @@ export default {
           current.withdrawals.unshift(incoming.withdrawal);
         }
 
-        await env.TASKFLEX_KV.put("taskflex_state", JSON.stringify(current));
-        return jsonResponse({ ok: true, state: current });
+        await saveState(current);
+        return jsonResponse({ ok: true });
       } catch (err) {
         return jsonResponse({ ok: false, error: "Sync failed", detail: String(err?.message || err) }, 400);
       }
     }
 
+    if (url.pathname.startsWith("/api/admin/") && !isAdmin()) return deny();
+
     if (url.pathname === "/api/admin/sync" && request.method === "POST") {
       try {
         const parsed = JSON.parse(await request.text());
         const current = await getState();
-        const merged = {
-          ...current,
-          ...parsed,
-          users: Array.isArray(parsed.users)
-            ? parsed.users.map((u) => ({
-                ...u,
-                id: String(u.id || ""),
-                balance: Number(u.balance ?? 0),
-                banned: Boolean(u.banned ?? false),
-                inbox: Array.isArray(u.inbox) ? u.inbox : []
-              }))
-            : current.users
-        };
-        await env.TASKFLEX_KV.put("taskflex_state", JSON.stringify(merged));
-        return jsonResponse({ ok: true, state: merged });
+        const merged = { ...current };
+        if (parsed.settings && typeof parsed.settings === "object") {
+          merged.settings = { ...current.settings, ...parsed.settings };
+        }
+        if (Array.isArray(parsed.dailyTasks)) merged.dailyTasks = parsed.dailyTasks;
+        if (Array.isArray(parsed.withdrawals)) merged.withdrawals = parsed.withdrawals;
+        await saveState(merged);
+        return jsonResponse({ ok: true });
       } catch (_) {
         return jsonResponse({ ok: false, error: "Invalid admin sync payload" }, 400);
       }
@@ -214,17 +201,23 @@ export default {
         const idx = current.users.findIndex((u) => String(u.id) === uid);
         if (idx < 0) return jsonResponse({ ok: false, error: "User not found" }, 404);
 
+        if (action === "delete") {
+          current.users.splice(idx, 1);
+          await saveState(current);
+          return jsonResponse({ ok: true, deleted: uid });
+        }
+
         const user = { ...current.users[idx], balance: Number(current.users[idx].balance ?? 0) };
         if (action === "ban") user.banned = true;
         if (action === "unban") user.banned = false;
-        if (action === "adjust_balance") user.balance = Number((user.balance + amount).toFixed(2));
-        if (action === "set_balance") user.balance = Number(amount.toFixed(2));
+        if (action === "adjust_balance" && Number.isFinite(amount)) user.balance = Number((user.balance + amount).toFixed(2));
+        if (action === "set_balance" && Number.isFinite(amount)) user.balance = Number(amount.toFixed(2));
 
         const prevBalances = user.balances && typeof user.balances === "object" ? user.balances : {};
         user.balances = { ...prevBalances, main: user.balance };
 
         current.users[idx] = user;
-        await env.TASKFLEX_KV.put("taskflex_state", JSON.stringify(current));
+        await saveState(current);
         return jsonResponse({ ok: true, user });
       } catch (_) {
         return jsonResponse({ ok: false, error: "Action failed" }, 400);
@@ -244,24 +237,19 @@ export default {
 
         const msg = {
           id: "msg_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
-          title,
-          text,
-          type,
-          read: false,
+          title, text, type, read: false,
           createdAt: new Date().toISOString()
         };
 
         const current = await getState();
         current.users = current.users.map((u) => {
           const inbox = Array.isArray(u.inbox) ? u.inbox : [];
-          if (target === "all" || String(u.id) === userId) {
-            return { ...u, inbox: [msg, ...inbox] };
-          }
+          if (target === "all" || String(u.id) === userId) return { ...u, inbox: [msg, ...inbox] };
           return { ...u, inbox };
         });
 
         current.messages.unshift({ ...msg, target, userId: target === "all" ? null : userId });
-        await env.TASKFLEX_KV.put("taskflex_state", JSON.stringify(current));
+        await saveState(current);
         return jsonResponse({ ok: true, message: msg });
       } catch (_) {
         return jsonResponse({ ok: false, error: "Send message failed" }, 400);
@@ -282,7 +270,7 @@ export default {
         user.inbox = (user.inbox || []).map((m) => (!messageId || String(m.id) === messageId ? { ...m, read: true } : m));
         current.users[idx] = user;
 
-        await env.TASKFLEX_KV.put("taskflex_state", JSON.stringify(current));
+        await saveState(current);
         return jsonResponse({ ok: true, inbox: user.inbox, unreadCount: user.inbox.filter((m) => !m.read).length });
       } catch (_) {
         return jsonResponse({ ok: false, error: "Read update failed" }, 400);
@@ -304,10 +292,7 @@ export default {
           if (userRaw) {
             try {
               const tgUser = JSON.parse(userRaw);
-              if (tgUser?.id) {
-                userId = String(tgUser.id);
-                userSource = "initData";
-              }
+              if (tgUser?.id) { userId = String(tgUser.id); userSource = "initData"; }
             } catch (_) {}
           }
         }
