@@ -100,6 +100,10 @@ export default {
       return jsonResponse(state);
     }
 
+    if (url.pathname === "/api/spin" && request.method === "GET") {
+      return jsonResponse({ ok: true, message: "Use POST /api/spin" });
+    }
+
     if (url.pathname === "/api/spin" && request.method === "POST") {
       try {
         const body = await request.json();
