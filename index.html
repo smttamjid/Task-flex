@@ -925,5 +925,98 @@
     syncAppFromServer();
     setInterval(syncAppFromServer, 12000);
   </script>
+<script>
+(() => {
+  const initData = tgWebApp?.initData || "";
+  const myId = String(tgWebApp?.initDataUnsafe?.user?.id || "");
+  const link = `https://t.me/taskflex_bd_bot/app?startapp=${myId}`;
+  const $ = (id) => document.getElementById(id);
+  let team = { list: [], total: 0, valid: 0 }, me = null;
+
+  $("view-team").innerHTML = `
+    <div class="item-card">
+      <b>👥 মাই টিম</b>
+      <div class="ref-meta"><span>প্রতি রেফার ৳3 + তার উত্তোলনের 5%</span></div>
+      <input id="teamRefInput" class="ref-link-box" readonly />
+      <button class="copy-btn" onclick="copyRefLink()">📋 Copy Refer Link</button>
+    </div>
+    <div class="grid-2">
+      <div class="stat-box"><div class="stat-lbl">মোট রেফার</div><div class="stat-val" id="rTotal">0 জন</div></div>
+      <div class="stat-box"><div class="stat-lbl">বৈধ রেফার</div><div class="stat-val" id="rValid">0 জন</div></div>
+      <div class="stat-box"><div class="stat-lbl">মোট রেফার বোনাস</div><div class="stat-val" id="tTotalBonus">৳0.00</div></div>
+    </div>
+    <div class="item-card">
+      <b>উত্তোলনের শর্ত</b>
+      <p style="font-size:12px;margin-top:6px">অন্তত ১টি বৈধ রেফার লাগবে। রেফার করা ইউজার ৫টি আলাদা টাস্ক করলে বৈধ হবে।</p>
+    </div>
+    <div class="item-card"><b>রেফার তালিকা</b><div id="rList"></div></div>`;
+
+  function paint() {
+    if (myId) ["homeRefInput", "teamRefInput", "profRefInput"].forEach(i => $(i).value = link);
+    $("homeRefBonus").textContent = "৳3.00";
+    $("rTotal").textContent = `${team.total} জন`;
+    $("rValid").textContent = `${team.valid} জন`;
+    $("infoRefCount").textContent = `${team.total} জন`;
+    if (me) $("infoRefBy").textContent = me.referredBy || "—";
+    $("rList").innerHTML = team.list.map(r =>
+      `<div class="info-row"><span>${esc(r.name)}</span><b>${r.tasks >= 5 ? "✅" : "⏳"} ${Math.min(r.tasks, 5)}/5</b></div>`
+    ).join("") || `<p style="font-size:12px;padding:10px 0">এখনো কেউ নেই</p>`;
+  }
+
+  const oldRender = render;
+  render = () => { oldRender(); paint(); };
+  copyRefLink = () => { navigator.clipboard?.writeText(link); toast("রেফার লিংক কপি হয়েছে!"); };
+
+  async function api(path, data = {}) {
+    try {
+      const res = await fetch(API_BASE + path, { method: "POST",
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...data, initData }) });
+      return await res.json();
+    } catch (_) { return { ok: false, error: "নেটওয়ার্ক সমস্যা" }; }
+  }
+  async function refresh() {
+    const d = await api("/api/register");
+    if (d.ok) { team = d.team; me = d.user; paint(); }
+  }
+
+  const oldAction = submitAction, oldGeneral = submitGeneralTask;
+  submitAction = () => {
+    const t = currentModalItem, ok = $("mProof").value.trim();
+    oldAction();
+    if (ok) api("/api/task", { taskKey: "task:" + (t?.id || t?.title) });
+  };
+  submitGeneralTask = () => {
+    const ok = $("genInput").value.trim();
+    oldGeneral();
+    if (ok) api("/api/task", { taskKey: "general:" + currentGenCat });
+  };
+
+  const box = document.createElement("div");
+  box.className = "overlay";
+  box.innerHTML = `<div class="modal-box">
+    <h3 style="margin-bottom:8px">💸 Withdraw</h3>
+    <select id="wdAmount">${[[30,5],[50,5],[70,5],[100,5],[120,5],[150,5],[200,10],[300,15],[350,15],[400,20],[500,25],[700,35],[800,40],[1000,50]]
+      .map(([a,f]) => `<option value="${a}">৳${a} পাবেন (কাটবে ৳${a+f})</option>`).join("")}</select>
+    <select id="wdMethod"><option>bKash</option><option>Nagad</option><option>Rocket</option></select>
+    <input id="wdAccount" inputmode="numeric" placeholder="01XXXXXXXXX" />
+    <button class="act-btn" id="wdSend">সাবমিট</button>
+    <button class="act-btn" style="background:#6b7280" id="wdClose">বাতিল</button></div>`;
+  document.body.appendChild(box);
+
+  openWithdrawModal = () => box.classList.add("show");
+  $("wdClose").onclick = () => box.classList.remove("show");
+  $("wdSend").onclick = async () => {
+    $("wdSend").disabled = true;
+    const d = await api("/api/withdraw", { amount: $("wdAmount").value, method: $("wdMethod").value, account: $("wdAccount").value });
+    $("wdSend").disabled = false;
+    toast(d.ok ? "✅ রিকোয়েস্ট জমা হয়েছে" : d.error);
+    if (d.ok) { box.classList.remove("show"); syncAppFromServer(); }
+  };
+
+  paint();
+  refresh();
+  setInterval(refresh, 30000);
+})();
+</script>
 </body>
 </html>
