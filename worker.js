@@ -1,97 +1,330 @@
-const TIERS = {30:5,50:5,70:5,100:5,120:5,150:5,200:10,300:15,350:15,400:20,500:25,700:35,800:40,1000:50};
-const LIMITS = { 30: 15, 50: 15 };
-const REF_BONUS = 3, COMMISSION = 0.05, TASKS_NEEDED = 5, MIN_VALID_REFS = 1;
-const CORS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, x-admin-key"
-};
-const reply = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
-const fail = (error, s = 400) => reply({ ok: false, error }, s);
-const money = (n) => Number(Number(n || 0).toFixed(2));
-
-async function hmac(key, msg) {
-  const k = await crypto.subtle.importKey("raw", key, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  return new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(msg)));
-}
-async function verifyTg(initData, token) {
-  const p = new URLSearchParams(initData || "");
-  const hash = p.get("hash");
-  if (!hash || !token) return null;
-  p.delete("hash");
-  const check = [...p].map(([k, v]) => `${k}=${v}`).sort().join("\n");
-  const secret = await hmac(new TextEncoder().encode("WebAppData"), token);
-  const sig = [...await hmac(secret, check)].map(b => b.toString(16).padStart(2, "0")).join("");
-  if (sig !== hash || Date.now() / 1000 - Number(p.get("auth_date")) > 86400) return null;
-  return { user: JSON.parse(p.get("user") || "null"), ref: p.get("start_param") || "" };
-}
-
-async function getState(env) {
-  let s = {};
-  try { s = JSON.parse(await env.TASKFLEX_KV.get("taskflex_state")) || {}; } catch (_) {}
-  for (const k of ["users", "withdrawals", "dailyTasks", "messages"]) if (!Array.isArray(s[k])) s[k] = [];
-  s.settings ||= {};
-  return s;
-}
-const saveState = (env, s) => env.TASKFLEX_KV.put("taskflex_state", JSON.stringify(s));
-const findUser = (s, id) => s.users.find(u => String(u.id) === String(id));
-
-function newUser(id, info = {}) {
-  return { id, tgId: id, name: info.name || `User ${id}`, username: info.username || "", avatarText: info.avatarText || "TF",
-    balance: 0, balances: { main: 0 }, referrals: [], tasksCompleted: 0, inbox: [], withdrawTierCounts: {}, joinedAt: Date.now() };
-}
-function touchUser(s, id, info) {
-  let u = findUser(s, id);
-  if (!u) { u = newUser(id, info); s.users.push(u); }
-  for (const k of ["name", "username", "avatarText"]) if (info[k]) u[k] = info[k];
-  return u;
-}
-function credit(u, amt, isRefer) {
-  u.balance = money(Number(u.balance || 0) + amt);
-  const b = u.balances || {};
-  u.balances = { ...b, main: u.balance, totalIncome: money(Number(b.totalIncome || 0) + amt) };
-  if (isRefer) u.balances.refer = money(Number(b.refer || 0) + amt);
-}
-function teamOf(s, uid) {
-  const mine = (findUser(s, uid)?.referrals || []).map(String);
-  const list = s.users
-    .filter(u => String(u.id) !== uid && (String(u.referredBy) === uid || mine.includes(String(u.id))))
-    .map(u => ({ id: u.id, name: u.name, tasks: Number(u.tasksCompleted || 0) }));
-  return { list, total: list.length, valid: list.filter(r => r.tasks >= TASKS_NEEDED).length };
-}
-
 export default {
   async fetch(request, env) {
-    const url = new URL(request.url), path = url.pathname, post = request.method === "POST";
-    if (request.method === "OPTIONS") return new Response(null, { headers: CORS });
-    const isAdmin = !env.ADMIN_KEY || request.headers.get("x-admin-key") === env.ADMIN_KEY;
+    const url = new URL(request.url);
+    const corsHeaders = {
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type, x-admin-key"
+    };
 
-    try {
-      if (path === "/api/verify-join") {
-        if (!post) return fail("Method not allowed", 405);
-        const body = await request.json();
-        let userId = String(body.userId || "");
-        try { userId = String(JSON.parse(new URLSearchParams(body.initData || "").get("user")).id); } catch (_) {}
-        const chatIds = Array.isArray(body.chatIds) ? body.chatIds : [];
-        if (!env.BOT_TOKEN) return fail("BOT_TOKEN missing", 500);
-        if (!userId || !chatIds.length) return fail("Missing userId or chatIds");
-        const results = [];
-        for (const raw of chatIds) {
-          const id = String(raw || "").trim();
-          if (!id) continue;
-          const res = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/getChatMember?chat_id=${encodeURIComponent(id)}&user_id=${encodeURIComponent(userId)}`);
-          const d = await res.json();
-          const status = d.ok ? d.result?.status : "error";
-          results.push({ chatId: id, status, joined: ["member", "administrator", "creator"].includes(status), description: d.ok ? null : d.description });
-        }
-        return reply({ ok: results.length > 0 && results.every(r => r.joined), userId, results });
+    if (request.method === "OPTIONS") {
+      return new Response(null, { headers: corsHeaders });
+    }
+
+    const jsonResponse = (data, status = 200) =>
+      new Response(JSON.stringify(data), {
+        status,
+        headers: { ...corsHeaders, "Content-Type": "application/json" }
+      });
+
+    const isAdmin = () => !env.ADMIN_KEY || request.headers.get("x-admin-key") === env.ADMIN_KEY;
+    const deny = () => jsonResponse({ ok: false, error: "Unauthorized" }, 401);
+    const saveState = (state) => env.TASKFLEX_KV.put("taskflex_state", JSON.stringify(state));
+
+    const getState = async () => {
+      const raw = await env.TASKFLEX_KV.get("taskflex_state");
+      let state = { users: [], withdrawals: [], dailyTasks: [], settings: {}, messages: [] };
+      if (raw) {
+        try { state = { ...state, ...JSON.parse(raw) }; } catch (_) {}
       }
+      state.users = Array.isArray(state.users) ? state.users : [];
+      state.withdrawals = Array.isArray(state.withdrawals) ? state.withdrawals : [];
+      state.dailyTasks = Array.isArray(state.dailyTasks) ? state.dailyTasks : [];
+      state.messages = Array.isArray(state.messages) ? state.messages : [];
+      state.settings = state.settings && typeof state.settings === "object" ? state.settings : {};
+      return state;
+    };
 
-      if (!path.startsWith("/api/")) return env.ASSETS ? env.ASSETS.fetch(request) : new Response("Not found", { status: 404 });
-      if (!env.TASKFLEX_KV) return fail("TASKFLEX_KV missing", 500);
-      if (path.startsWith("/api/admin/") && !isAdmin) return fail("Unauthorized", 401);
-      const s = await getState(env);
+    const normalizeUser = (existing, incoming) => {
+      const base = existing || {};
+      const u = incoming || {};
+      const id = String(u.id || base.id || "");
+      const name =
+        u.name ||
+        [u.first_name, u.last_name].filter(Boolean).join(" ") ||
+        u.username ||
+        base.name ||
+        `User ${id}`;
+      const referralsCount =
+        typeof u.referralsCount === "number" ? u.referralsCount
+        : Array.isArray(u.referrals) ? u.referrals.length
+        : typeof base.referralsCount === "number" ? base.referralsCount
+        : 0;
 
-      if (path === "/api/state" && !post) {
-        const uid = url.searchParams.get("userId");
-        if (!uid) return isAdmin ? r
+      const hasServerBalance = typeof base.balance === "number" && !Number.isNaN(base.balance);
+      const balance = hasServerBalance ? Number(base.balance) : Number(u.balance ?? 0);
+
+      const baseBalances = base.balances && typeof base.balances === "object" ? base.balances : {};
+      const incomingBalances = u.balances && typeof u.balances === "object" ? u.balances : {};
+
+      return {
+        ...base,
+        ...u,
+        id,
+        name,
+        username: u.username ?? base.username ?? "",
+        balance,
+        balances: { ...incomingBalances, ...baseBalances, main: balance },
+        banned: Boolean(base.banned ?? u.banned ?? false),
+        referralsCount,
+        inbox: Array.isArray(base.inbox) ? base.inbox : (Array.isArray(u.inbox) ? u.inbox : [])
+      };
+    };
+
+    if (!env.TASKFLEX_KV && url.pathname.startsWith("/api/") && url.pathname !== "/api/verify-join") {
+      return jsonResponse({ ok: false, error: "TASKFLEX_KV missing" }, 500);
+    }
+
+    if (url.pathname === "/api/state" && request.method === "GET") {
+      const state = await getState();
+      const userId = url.searchParams.get("userId");
+      if (userId) {
+        const uid = String(userId);
+        const user = state.users.find((u) => String(u.id) === uid) || null;
+        const inbox = user ? (user.inbox || []) : [];
+        return jsonResponse({
+          ok: true,
+          user,
+          inbox,
+          unreadCount: inbox.filter((m) => !m.read).length,
+          settings: state.settings,
+          dailyTasks: state.dailyTasks
+        });
+      }
+      if (!isAdmin()) return deny();
+      return jsonResponse(state);
+    }
+
+    if (url.pathname === "/api/spin" && request.method === "GET") {
+      return jsonResponse({ ok: true, message: "Use POST /api/spin" });
+    }
+
+    if (url.pathname === "/api/spin" && request.method === "POST") {
+      try {
+        const body = await request.json();
+        const uid = String(body.userId || "").trim();
+        if (!uid) return jsonResponse({ ok: false, error: "userId required" }, 400);
+
+        const current = await getState();
+        const idx = current.users.findIndex((u) => String(u.id) === uid);
+        const existing = idx >= 0 ? current.users[idx] : null;
+
+        if (existing && existing.banned) {
+          return jsonResponse({ ok: false, error: "Account banned" }, 403);
+        }
+
+        const cfg = Number(current.settings?.spinReward ?? 1);
+        const safeReward = Number.isFinite(cfg) && cfg > 0 && cfg <= 1000 ? Number(cfg.toFixed(2)) : 1;
+
+        const user = normalizeUser(existing, {
+          id: uid,
+          name: body.name,
+          username: body.username,
+          avatarText: body.avatarText,
+          balance: 0
+        });
+
+        const nextBal = Number((Number(user.balance || 0) + safeReward).toFixed(2));
+        const prevBalances = user.balances && typeof user.balances === "object" ? user.balances : {};
+
+        user.balance = nextBal;
+        user.balances = {
+          ...prevBalances,
+          main: nextBal,
+          totalIncome: Number((Number(prevBalances.totalIncome ?? 0) + safeReward).toFixed(2))
+        };
+        user.updatedAt = Date.now();
+
+        if (idx >= 0) current.users[idx] = user;
+        else current.users.push(user);
+
+        await saveState(current);
+        return jsonResponse({ ok: true, reward: safeReward, balance: nextBal, user });
+      } catch (err) {
+        return jsonResponse({ ok: false, error: "Spin failed", detail: String(err?.message || err) }, 400);
+      }
+    }
+
+    if (url.pathname === "/api/sync" && request.method === "POST") {
+      try {
+        const incoming = await request.json();
+        const current = await getState();
+
+        if (incoming?.user && incoming.user.id) {
+          const uid = String(incoming.user.id);
+          const idx = current.users.findIndex((u) => String(u.id) === uid);
+          if (idx >= 0) {
+            current.users[idx] = normalizeUser(current.users[idx], incoming.user);
+          } else {
+            current.users.push(normalizeUser(null, { ...incoming.user, balance: 0 }));
+          }
+        }
+
+        if (incoming?.withdrawal) {
+          current.withdrawals.unshift(incoming.withdrawal);
+        }
+
+        await saveState(current);
+        return jsonResponse({ ok: true });
+      } catch (err) {
+        return jsonResponse({ ok: false, error: "Sync failed", detail: String(err?.message || err) }, 400);
+      }
+    }
+
+    if (url.pathname.startsWith("/api/admin/") && !isAdmin()) return deny();
+
+    if (url.pathname === "/api/admin/sync" && request.method === "POST") {
+      try {
+        const parsed = JSON.parse(await request.text());
+        const current = await getState();
+        const merged = { ...current };
+        if (parsed.settings && typeof parsed.settings === "object") {
+          merged.settings = { ...current.settings, ...parsed.settings };
+        }
+        if (Array.isArray(parsed.dailyTasks)) merged.dailyTasks = parsed.dailyTasks;
+        if (Array.isArray(parsed.withdrawals)) merged.withdrawals = parsed.withdrawals;
+        await saveState(merged);
+        return jsonResponse({ ok: true });
+      } catch (_) {
+        return jsonResponse({ ok: false, error: "Invalid admin sync payload" }, 400);
+      }
+    }
+
+    if (url.pathname === "/api/admin/user-action" && request.method === "POST") {
+      try {
+        const body = await request.json();
+        const uid = String(body.userId || "").trim();
+        const action = String(body.action || "").trim();
+        const amount = Number(body.amount ?? 0);
+
+        const current = await getState();
+        const idx = current.users.findIndex((u) => String(u.id) === uid);
+        if (idx < 0) return jsonResponse({ ok: false, error: "User not found" }, 404);
+
+        if (action === "delete") {
+          current.users.splice(idx, 1);
+          await saveState(current);
+          return jsonResponse({ ok: true, deleted: uid });
+        }
+
+        const user = { ...current.users[idx], balance: Number(current.users[idx].balance ?? 0) };
+        if (action === "ban") user.banned = true;
+        if (action === "unban") user.banned = false;
+        if (action === "adjust_balance" && Number.isFinite(amount)) user.balance = Number((user.balance + amount).toFixed(2));
+        if (action === "set_balance" && Number.isFinite(amount)) user.balance = Number(amount.toFixed(2));
+
+        const prevBalances = user.balances && typeof user.balances === "object" ? user.balances : {};
+        user.balances = { ...prevBalances, main: user.balance };
+
+        current.users[idx] = user;
+        await saveState(current);
+        return jsonResponse({ ok: true, user });
+      } catch (_) {
+        return jsonResponse({ ok: false, error: "Action failed" }, 400);
+      }
+    }
+
+    if (url.pathname === "/api/admin/send-message" && request.method === "POST") {
+      try {
+        const body = await request.json();
+        const target = String(body.target || "single").trim();
+        const userId = String(body.userId || "").trim();
+        const title = String(body.title || "অ্যাডমিন সতর্কবার্তা").trim();
+        const text = String(body.text || "").trim();
+        const type = String(body.type || "warning").trim();
+
+        if (!text) return jsonResponse({ ok: false, error: "Message text required" }, 400);
+
+        const msg = {
+          id: "msg_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
+          title, text, type, read: false,
+          createdAt: new Date().toISOString()
+        };
+
+        const current = await getState();
+        current.users = current.users.map((u) => {
+          const inbox = Array.isArray(u.inbox) ? u.inbox : [];
+          if (target === "all" || String(u.id) === userId) return { ...u, inbox: [msg, ...inbox] };
+          return { ...u, inbox };
+        });
+
+        current.messages.unshift({ ...msg, target, userId: target === "all" ? null : userId });
+        await saveState(current);
+        return jsonResponse({ ok: true, message: msg });
+      } catch (_) {
+        return jsonResponse({ ok: false, error: "Send message failed" }, 400);
+      }
+    }
+
+    if (url.pathname === "/api/inbox/read" && request.method === "POST") {
+      try {
+        const body = await request.json();
+        const uid = String(body.userId || "").trim();
+        const messageId = body.messageId ? String(body.messageId) : null;
+
+        const current = await getState();
+        const idx = current.users.findIndex((u) => String(u.id) === uid);
+        if (idx < 0) return jsonResponse({ ok: false, error: "User not found" }, 404);
+
+        const user = { ...current.users[idx] };
+        user.inbox = (user.inbox || []).map((m) => (!messageId || String(m.id) === messageId ? { ...m, read: true } : m));
+        current.users[idx] = user;
+
+        await saveState(current);
+        return jsonResponse({ ok: true, inbox: user.inbox, unreadCount: user.inbox.filter((m) => !m.read).length });
+      } catch (_) {
+        return jsonResponse({ ok: false, error: "Read update failed" }, 400);
+      }
+    }
+
+    if (url.pathname === "/api/verify-join") {
+      if (request.method !== "POST") return jsonResponse({ ok: false, error: "Method not allowed" }, 405);
+      try {
+        const body = await request.json();
+        const initData = String(body.initData || "").trim();
+        let userId = String(body.userId || "").trim();
+        let userSource = "body";
+        const chatIds = Array.isArray(body.chatIds) ? body.chatIds : [];
+
+        if (initData) {
+          const params = new URLSearchParams(initData);
+          const userRaw = params.get("user");
+          if (userRaw) {
+            try {
+              const tgUser = JSON.parse(userRaw);
+              if (tgUser?.id) { userId = String(tgUser.id); userSource = "initData"; }
+            } catch (_) {}
+          }
+        }
+
+        if (!env.BOT_TOKEN) return jsonResponse({ ok: false, error: "BOT_TOKEN missing" }, 500);
+        if (!userId || chatIds.length === 0) return jsonResponse({ ok: false, error: "Missing userId or chatIds" }, 400);
+
+        const results = [];
+        for (const rawId of chatIds) {
+          const cleanId = String(rawId || "").trim();
+          if (!cleanId) continue;
+          const chatId = cleanId.startsWith("@") ? cleanId.toLowerCase() : cleanId;
+          const res = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/getChatMember?chat_id=${encodeURIComponent(chatId)}&user_id=${encodeURIComponent(userId)}`);
+          const data = await res.json();
+          const status = data?.ok ? data.result?.status : "error";
+          results.push({
+            chatId: cleanId,
+            status,
+            joined: ["member", "administrator", "creator"].includes(status),
+            error_code: data?.error_code || null,
+            description: data?.ok ? null : (data?.description || "Telegram API error")
+          });
+        }
+
+        const allJoined = results.length > 0 && results.every((r) => r.joined);
+        return jsonResponse({ ok: allJoined, userId, userSource, results });
+      } catch (err) {
+        return jsonResponse({ ok: false, error: "Verify failed", detail: String(err?.message || err) }, 500);
+      }
+    }
+
+    if (env.ASSETS) return env.ASSETS.fetch(request);
+    return new Response("Not found", { status: 404 });
+  }
+};
