@@ -1,3 +1,20 @@
+const WITHDRAW_TIERS = [
+  { amount: 30, fee: 5, group: "tier30_50", limit: 15 },
+  { amount: 50, fee: 5, group: "tier30_50", limit: 15 },
+  { amount: 70, fee: 5, limit: 10 },
+  { amount: 100, fee: 5, limit: 10 },
+  { amount: 120, fee: 5, limit: 15 },
+  { amount: 150, fee: 5, limit: 20 },
+  { amount: 200, fee: 10, limit: 50 },
+  { amount: 300, fee: 15, limit: Infinity },
+  { amount: 350, fee: 15, limit: Infinity },
+  { amount: 400, fee: 20, limit: Infinity },
+  { amount: 500, fee: 25, limit: Infinity },
+  { amount: 700, fee: 35, limit: Infinity },
+  { amount: 800, fee: 40, limit: Infinity },
+  { amount: 1000, fee: 50, limit: Infinity }
+];
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -45,17 +62,17 @@ export default {
         u.username ||
         base.name ||
         `User ${id}`;
-      const referralsCount =
-        typeof u.referralsCount === "number" ? u.referralsCount
-        : Array.isArray(u.referrals) ? u.referrals.length
-        : typeof base.referralsCount === "number" ? base.referralsCount
-        : 0;
+      const referrals = Array.isArray(base.referrals) ? base.referrals : (Array.isArray(u.referrals) ? u.referrals : []);
+      const referralsCount = referrals.length;
 
       const hasServerBalance = typeof base.balance === "number" && !Number.isNaN(base.balance);
       const balance = hasServerBalance ? Number(base.balance) : Number(u.balance ?? 0);
 
       const baseBalances = base.balances && typeof base.balances === "object" ? base.balances : {};
       const incomingBalances = u.balances && typeof u.balances === "object" ? u.balances : {};
+
+      const referredBy = String(base.referredBy || u.referredBy || "").trim();
+      const tasksCompleted = Math.max(Number(base.tasksCompleted || 0), Number(u.tasksCompleted || 0));
 
       return {
         ...base,
@@ -66,9 +83,70 @@ export default {
         balance,
         balances: { ...incomingBalances, ...baseBalances, main: balance },
         banned: Boolean(base.banned ?? u.banned ?? false),
+        referredBy: referredBy && referredBy !== id ? referredBy : "",
+        referralBonusClaimed: Boolean(base.referralBonusClaimed ?? u.referralBonusClaimed ?? false),
+        tasksCompleted,
+        referrals,
         referralsCount,
+        withdrawTierCounts:
+          base.withdrawTierCounts && typeof base.withdrawTierCounts === "object"
+            ? base.withdrawTierCounts
+            : (u.withdrawTierCounts && typeof u.withdrawTierCounts === "object" ? u.withdrawTierCounts : {}),
         inbox: Array.isArray(base.inbox) ? base.inbox : (Array.isArray(u.inbox) ? u.inbox : [])
       };
+    };
+
+    const getReferralStats = (user, users) => {
+      if (!user) return { totalReferrals: 0, validReferrals: 0, referralList: [] };
+      const uid = String(user.id);
+      const byId = new Map(users.map((x) => [String(x.id), x]));
+      const ids = new Set(Array.isArray(user.referrals) ? user.referrals.map(String) : []);
+      for (const x of users) {
+        if (x.referredBy && String(x.referredBy) === uid && String(x.id) !== uid) {
+          ids.add(String(x.id));
+        }
+      }
+      const referralList = Array.from(ids).map((rid) => {
+        const refUser = byId.get(rid);
+        const tasksCompleted = Number(refUser?.tasksCompleted || 0);
+        return {
+          id: rid,
+          name: refUser?.name || `User ${rid}`,
+          username: refUser?.username || "",
+          tasksCompleted,
+          isValid: tasksCompleted >= 5
+        };
+      });
+      return {
+        totalReferrals: referralList.length,
+        validReferrals: referralList.filter((r) => r.isValid).length,
+        referralList
+      };
+    };
+
+    const applyReferralBonusIfNeeded = (state, uid) => {
+      const idx = state.users.findIndex((u) => String(u.id) === String(uid));
+      if (idx < 0) return;
+      const user = state.users[idx];
+      if (!user.referredBy || user.referralBonusClaimed) return;
+      const refIdx = state.users.findIndex((u) => String(u.id) === String(user.referredBy));
+      if (refIdx < 0 || String(state.users[refIdx].id) === String(uid)) return;
+
+      const refUser = normalizeUser(state.users[refIdx], {});
+      const refSet = new Set((refUser.referrals || []).map(String));
+      refSet.add(String(uid));
+      refUser.referrals = Array.from(refSet);
+      refUser.referralsCount = refUser.referrals.length;
+      refUser.balance = Number((Number(refUser.balance || 0) + 3).toFixed(2));
+      refUser.balances = {
+        ...(refUser.balances || {}),
+        main: refUser.balance,
+        refer: Number((Number(refUser.balances?.refer || 0) + 3).toFixed(2)),
+        totalIncome: Number((Number(refUser.balances?.totalIncome || 0) + 3).toFixed(2))
+      };
+
+      state.users[refIdx] = refUser;
+      state.users[idx] = { ...user, referralBonusClaimed: true };
     };
 
     if (!env.TASKFLEX_KV && url.pathname.startsWith("/api/") && url.pathname !== "/api/verify-join") {
@@ -85,6 +163,7 @@ export default {
         return jsonResponse({
           ok: true,
           user,
+          referralStats: getReferralStats(user, state.users),
           inbox,
           unreadCount: inbox.filter((m) => !m.read).length,
           settings: state.settings,
@@ -121,6 +200,7 @@ export default {
           name: body.name,
           username: body.username,
           avatarText: body.avatarText,
+          referredBy: body.referredBy,
           balance: 0
         });
 
@@ -138,8 +218,17 @@ export default {
         if (idx >= 0) current.users[idx] = user;
         else current.users.push(user);
 
+        applyReferralBonusIfNeeded(current, uid);
+
         await saveState(current);
-        return jsonResponse({ ok: true, reward: safeReward, balance: nextBal, user });
+        const updatedUser = current.users.find((u) => String(u.id) === uid);
+        return jsonResponse({
+          ok: true,
+          reward: safeReward,
+          balance: updatedUser.balance,
+          user: updatedUser,
+          referralStats: getReferralStats(updatedUser, current.users)
+        });
       } catch (err) {
         return jsonResponse({ ok: false, error: "Spin failed", detail: String(err?.message || err) }, 400);
       }
@@ -149,6 +238,7 @@ export default {
       try {
         const incoming = await request.json();
         const current = await getState();
+        let activeUser = null;
 
         if (incoming?.user && incoming.user.id) {
           const uid = String(incoming.user.id);
@@ -158,6 +248,8 @@ export default {
           } else {
             current.users.push(normalizeUser(null, { ...incoming.user, balance: 0 }));
           }
+          applyReferralBonusIfNeeded(current, uid);
+          activeUser = current.users.find((u) => String(u.id) === uid) || null;
         }
 
         if (incoming?.withdrawal) {
@@ -165,9 +257,95 @@ export default {
         }
 
         await saveState(current);
-        return jsonResponse({ ok: true });
+        return jsonResponse({
+          ok: true,
+          user: activeUser,
+          referralStats: getReferralStats(activeUser, current.users)
+        });
       } catch (err) {
         return jsonResponse({ ok: false, error: "Sync failed", detail: String(err?.message || err) }, 400);
+      }
+    }
+
+    if (url.pathname === "/api/withdraw" && request.method === "POST") {
+      try {
+        const body = await request.json();
+        const uid = String(body.userId || "").trim();
+        const amount = Number(body.amount || 0);
+        const method = String(body.method || "bKash").trim();
+        const account = String(body.account || "").trim();
+
+        const current = await getState();
+        const idx = current.users.findIndex((u) => String(u.id) === uid);
+        if (idx < 0) return jsonResponse({ ok: false, error: "User not found" }, 404);
+
+        const user = normalizeUser(current.users[idx], {});
+        if (user.banned) return jsonResponse({ ok: false, error: "Account banned" }, 403);
+
+        const stats = getReferralStats(user, current.users);
+        if (stats.validReferrals < 1) {
+          return jsonResponse({ ok: false, error: "অন্তত ১টি বৈধ রেফার (৫ টাস্ক সম্পন্ন) প্রয়োজন" }, 400);
+        }
+
+        const tier = WITHDRAW_TIERS.find((t) => t.amount === amount);
+        if (!tier) return jsonResponse({ ok: false, error: "Invalid withdraw tier" }, 400);
+
+        const counterKey = tier.group || String(amount);
+        const usedCount = Number(user.withdrawTierCounts?.[counterKey] || 0);
+        if (Number.isFinite(tier.limit) && usedCount >= tier.limit) {
+          return jsonResponse({ ok: false, error: "Withdraw limit reached for this tier" }, 400);
+        }
+
+        if (Number(user.balance || 0) < amount) {
+          return jsonResponse({ ok: false, error: "Insufficient balance" }, 400);
+        }
+
+        const fee = Number(tier.fee || 0);
+        const receivable = Math.max(0, amount - fee);
+
+        user.balance = Number((Number(user.balance || 0) - amount).toFixed(2));
+        user.balances = {
+          ...(user.balances || {}),
+          main: user.balance,
+          totalWithdraw: Number((Number(user.balances?.totalWithdraw || 0) + amount).toFixed(2))
+        };
+        user.withdrawTierCounts[counterKey] = usedCount + 1;
+        current.users[idx] = user;
+
+        if (user.referredBy) {
+          const refIdx = current.users.findIndex((u) => String(u.id) === String(user.referredBy));
+          if (refIdx >= 0) {
+            const commission = Number((amount * 0.05).toFixed(2));
+            const refUser = normalizeUser(current.users[refIdx], {});
+            refUser.balance = Number((Number(refUser.balance || 0) + commission).toFixed(2));
+            refUser.balances = {
+              ...(refUser.balances || {}),
+              main: refUser.balance,
+              refer: Number((Number(refUser.balances?.refer || 0) + commission).toFixed(2)),
+              totalIncome: Number((Number(refUser.balances?.totalIncome || 0) + commission).toFixed(2))
+            };
+            current.users[refIdx] = refUser;
+          }
+        }
+
+        const withdrawal = {
+          id: Date.now(),
+          userId: uid,
+          userName: user.name,
+          amount,
+          fee,
+          receivable,
+          method,
+          account,
+          status: "pending",
+          createdAt: new Date().toISOString()
+        };
+        current.withdrawals.unshift(withdrawal);
+
+        await saveState(current);
+        return jsonResponse({ ok: true, withdrawal, user });
+      } catch (err) {
+        return jsonResponse({ ok: false, error: "Withdraw failed", detail: String(err?.message || err) }, 400);
       }
     }
 
