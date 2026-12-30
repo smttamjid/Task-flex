@@ -112,6 +112,43 @@
     .reward-chip { background: var(--green-soft); color: var(--green-dark); font-size: 12px; font-weight: 800; padding: 4px 10px; border-radius: 999px; }
     .act-btn { width: 100%; border: none; border-radius: 10px; padding: 10px; background: var(--green); color: #fff; font-size: 13px; font-weight: 800; cursor: pointer; margin-top: 8px; }
 
+    /* Game Zone Styles */
+    .game-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+    .game-tab { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 6px; font-size: 12px; font-weight: 800; cursor: pointer; color: var(--text); }
+    .game-tab.active { background: var(--green); color: #fff; border-color: var(--green); }
+    .game-box { display: none; }
+    .game-box.active { display: block; }
+
+    .wheel-wrap { position: relative; width: 230px; height: 230px; margin: 12px auto 16px; }
+    .wheel-pointer { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); width: 0; height: 0; border-left: 12px solid transparent; border-right: 12px solid transparent; border-top: 24px solid #111827; z-index: 5; }
+    .wheel-disc {
+      width: 100%; height: 100%; border-radius: 50%; border: 6px solid var(--green-dark);
+      background: conic-gradient(
+        #10b981 0deg 60deg,
+        #3b82f6 60deg 120deg,
+        #f59e0b 120deg 180deg,
+        #8b5cf6 180deg 240deg,
+        #ec4899 240deg 300deg,
+        #ef4444 300deg 360deg
+      );
+      transition: transform 3.2s cubic-bezier(0.17, 0.89, 0.24, 1);
+      position: relative; box-shadow: 0 8px 22px rgba(0,0,0,0.16);
+    }
+    .wheel-center { position: absolute; inset: 50%; transform: translate(-50%, -50%); width: 52px; height: 52px; border-radius: 50%; background: #fff; border: 3px solid var(--green); display: grid; place-items: center; font-weight: 900; color: var(--green-dark); z-index: 4; }
+    .slot-chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 10px; }
+    .slot-chip { background: var(--tile); border: 1px solid var(--border); border-radius: 999px; padding: 4px 10px; font-size: 11px; font-weight: 800; }
+
+    .meter-track { width: 100%; height: 26px; background: #e5e7eb; border-radius: 999px; overflow: hidden; position: relative; margin: 12px 0; border: 1px solid #cbd5e1; }
+    .meter-zone { position: absolute; top: 0; bottom: 0; left: 55%; width: 30%; background: rgba(16, 185, 129, 0.35); border-left: 2px dashed #059669; border-right: 2px dashed #059669; }
+    .meter-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #3b82f6, #10b981, #f59e0b, #ef4444); transition: width 0.05s linear; }
+    .hold-btn { width: 100%; padding: 14px; border: none; border-radius: 14px; background: #111827; color: #fff; font-size: 15px; font-weight: 900; cursor: pointer; user-select: none; touch-action: none; }
+    .hold-btn.charging { background: #dc2626; }
+
+    .quiz-q { font-size: 24px; font-weight: 900; text-align: center; padding: 14px; background: var(--tile); border-radius: 14px; margin: 10px 0; }
+    .quiz-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .quiz-opt { padding: 12px; border-radius: 12px; border: 1px solid var(--border); background: #fff; font-size: 15px; font-weight: 800; cursor: pointer; color: var(--text); }
+    .quiz-opt:hover { border-color: var(--green); background: var(--green-soft); }
+
     .inbox-item { border-radius: 14px; padding: 12px; margin-bottom: 10px; border: 1px solid var(--border); background: #f9fafb; cursor: pointer; }
     .inbox-item.unread { background: var(--red-soft); border-color: #fca5a5; }
     .inbox-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
@@ -227,10 +264,10 @@
           <div class="grid-3">
             <div class="tile-btn" onclick="switchTab('tasks')"><div class="tile-icon">📋</div><div class="tile-text">টাস্ক</div></div>
             <div class="tile-btn" onclick="openSubView('micro')"><div class="tile-icon">💼</div><div class="tile-text">মাইক্রো জব</div></div>
-            <div class="tile-btn" onclick="openSubView('social')"><div class="tile-icon">✅</div><div class="tile-text">ছোট কাজ</div></div>
+            <div class="tile-btn" onclick="openGameZone('spin')"><div class="tile-icon">🎮</div><div class="tile-text">গেম জোন</div></div>
 
             <div class="tile-btn" onclick="openGeneralByCat('typing')"><div class="tile-icon">⌨️</div><div class="tile-text">টাইপিং জব</div></div>
-            <div class="tile-btn" onclick="openGeneralByCat('quiz')"><div class="tile-icon">🧩</div><div class="tile-text">কুইজ জব</div></div>
+            <div class="tile-btn" onclick="openGameZone('quiz')"><div class="tile-icon">🧩</div><div class="tile-text">কুইজ জব</div></div>
             <div class="tile-btn" onclick="openGeneralByCat('watch')"><div class="tile-icon">📺</div><div class="tile-text">আড্ডা আর্ন</div></div>
 
             <div class="tile-btn" onclick="openGeneralByCat('ad')"><div class="tile-icon">📢</div><div class="tile-text">বিজ্ঞাপন</div></div>
@@ -243,7 +280,7 @@
 
             <div class="tile-btn" onclick="toast('টার্গেট গিফট শীঘ্রই আসছে!')"><div class="tile-icon">🎁</div><div class="tile-text">টার্গেট গিফট</div></div>
             <div class="tile-btn" onclick="openGiftCode()"><div class="tile-icon">🎀</div><div class="tile-text">গিফট কোড</div></div>
-            <div class="tile-btn" id="spinTileBtn" onclick="openSpin()"><div class="tile-icon">🎡</div><div class="tile-text">স্পিন</div></div>
+            <div class="tile-btn" id="spinTileBtn" onclick="openGameZone('spin')"><div class="tile-icon">🎡</div><div class="tile-text">স্পিন</div></div>
 
             <div class="tile-btn" onclick="toast('লিডারবোর্ড আপডেট হচ্ছে')"><div class="tile-icon">🏆</div><div class="tile-text">লিডারবোর্ড</div></div>
             <div class="tile-btn" onclick="toast('লিডার কার্ড সক্রিয়')"><div class="tile-icon">🪪</div><div class="tile-text">লিডার কার্ড</div></div>
@@ -275,6 +312,73 @@
           </div>
           <input id="homeRefInput" class="ref-link-box" readonly />
           <button class="copy-btn" onclick="copyRefLink()">📋 Copy Refer Link</button>
+        </div>
+      </section>
+
+      <section id="view-games" class="view">
+        <div class="sec-bar">
+          <div class="sec-title">🎮 গেম জোন</div>
+          <button class="pill-btn" onclick="switchTab('home')">← হোম</button>
+        </div>
+
+        <div class="game-tabs">
+          <button type="button" class="game-tab active" data-g="spin" onclick="selectGame('spin')">🎡 Lucky Spin</button>
+          <button type="button" class="game-tab" data-g="bomb" onclick="selectGame('bomb')">💣 Bomb Pass</button>
+          <button type="button" class="game-tab" data-g="quiz" onclick="selectGame('quiz')">🧮 Math Quiz</button>
+        </div>
+
+        <div id="game-spin" class="game-box active">
+          <div class="item-card" style="text-align:center;">
+            <div style="font-weight:900;font-size:16px;">লাকি স্পিন হুইল (০ নেই)</div>
+            <div style="font-size:12px;color:#6b7280;margin-top:2px;">৬টি স্লটের যেকোনো একটিতে বোনাস জিতুন</div>
+            <div class="slot-chips">
+              <span class="slot-chip">৳0.20 (35%)</span>
+              <span class="slot-chip">৳0.25 (25%)</span>
+              <span class="slot-chip">৳0.50 (18%)</span>
+              <span class="slot-chip">৳1.00 (12%)</span>
+              <span class="slot-chip">৳2.00 (7%)</span>
+              <span class="slot-chip">৳3.00 (3%)</span>
+            </div>
+            <div class="wheel-wrap">
+              <div class="wheel-pointer"></div>
+              <div id="wheelDisc" class="wheel-disc"></div>
+              <div class="wheel-center">৳</div>
+            </div>
+            <div id="spinResultTxt" style="font-size:13px;font-weight:800;color:var(--green-dark);min-height:20px;margin-bottom:8px;"></div>
+            <button id="spinStartBtn" class="act-btn" onclick="startLuckySpin()">চাকা ঘোরান ও জিতুন</button>
+          </div>
+        </div>
+
+        <div id="game-bomb" class="game-box">
+          <div class="item-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <b>💣 Bomb Pass (Hold to Charge)</b>
+              <span class="reward-chip">Win: ৳0.30</span>
+            </div>
+            <p style="font-size:12px;color:#6b7280;margin-top:6px;">বাটন চেপে ধরে রাখুন; মিটার সবুজ/গোল্ডেন জোনে (৫৫%–৮৫%) থাকলেই ছেড়ে দিন। ১০০% হলে Burst!</p>
+            <div class="meter-track">
+              <div class="meter-zone"></div>
+              <div id="bombFill" class="meter-fill"></div>
+            </div>
+            <div id="bombStatus" style="font-size:13px;font-weight:800;text-align:center;margin-bottom:10px;color:#374151;">রেডি—Hold চাপুন</div>
+            <button id="bombHoldBtn" class="hold-btn"
+              onpointerdown="startBombHold()"
+              onpointerup="releaseBombHold()"
+              onpointerleave="releaseBombHold()">HOLD TO CHARGE</button>
+          </div>
+        </div>
+
+        <div id="game-quiz" class="game-box">
+          <div class="item-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <b>🧮 Math Quiz</b>
+              <span class="reward-chip">সঠিক হলে +৳0.25</span>
+            </div>
+            <div id="quizQuestion" class="quiz-q">25 + 7 = ?</div>
+            <div id="quizOptions" class="quiz-grid"></div>
+            <div id="quizFeedback" style="font-size:12.5px;font-weight:800;text-align:center;margin-top:10px;min-height:18px;"></div>
+            <button class="pill-btn" style="width:100%;margin-top:8px;padding:9px;" onclick="nextQuizQuestion()">পরের অংক</button>
+          </div>
         </div>
       </section>
 
@@ -459,6 +563,27 @@
     let pendingSyncUntil = 0;
     let displayedMainBal = null;
     const taskLookup = new Map();
+
+    // Spin slots (NO 0)
+    const SPIN_SLOTS = [
+      { amount: 0.20, weight: 35, deg: 30 },
+      { amount: 0.25, weight: 25, deg: 90 },
+      { amount: 0.50, weight: 18, deg: 150 },
+      { amount: 1.00, weight: 12, deg: 210 },
+      { amount: 2.00, weight: 7,  deg: 270 },
+      { amount: 3.00, weight: 3,  deg: 330 }
+    ];
+    let wheelAngle = 0;
+
+    // Bomb Pass state
+    let bombTimer = null;
+    let bombLevel = 0;
+    let bombHolding = false;
+    let bombBusy = false;
+
+    // Math Quiz state
+    let currentQuiz = null;
+    let quizBusy = false;
 
     const tgWebApp = window.Telegram?.WebApp;
     try { if (tgWebApp) { tgWebApp.ready(); tgWebApp.expand(); } } catch (e) {}
@@ -711,6 +836,209 @@
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
+    function openGameZone(game = "spin") {
+      switchTab("games");
+      selectGame(game);
+    }
+
+    function selectGame(game) {
+      document.querySelectorAll(".game-tab").forEach(b => b.classList.toggle("active", b.dataset.g === game));
+      document.querySelectorAll(".game-box").forEach(box => box.classList.toggle("active", box.id === "game-" + game));
+      if (game === "quiz" && !currentQuiz) nextQuizQuestion();
+    }
+
+    function pickWeightedSlot() {
+      const total = SPIN_SLOTS.reduce((s, x) => s + x.weight, 0);
+      let r = Math.random() * total;
+      for (const slot of SPIN_SLOTS) {
+        r -= slot.weight;
+        if (r <= 0) return slot;
+      }
+      return SPIN_SLOTS[0];
+    }
+
+    async function awardGameReward(amount, label = "গেম বোনাস") {
+      const delta = Number(amount || 0);
+      if (delta <= 0) return;
+      const db = getStore();
+      const u = db.user || {};
+      const uid = getActiveUserId(db);
+      const oldBal = Number(db.balances.main || 0);
+      pendingSyncUntil = Date.now() + 12000;
+
+      try {
+        const res = await fetch(`${API_BASE}/api/spin`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            userId: uid,
+            reward: delta,
+            name: u.name || "",
+            username: u.username || "",
+            avatarText: u.avatarText || "TF",
+            user: {
+              id: uid,
+              tgId: uid,
+              name: u.name || "",
+              username: u.username || "",
+              avatarText: u.avatarText || "TF",
+              balances: db.balances
+            }
+          })
+        });
+        const data = await res.json();
+        if (res.ok && data?.ok) {
+          const serverBal = Number(data.balance ?? (oldBal + delta));
+          db.balances.main = serverBal;
+          db.user.balance = serverBal;
+          if (data.user?.balances) {
+            db.balances = { ...db.balances, ...data.user.balances, main: serverBal };
+          } else {
+            db.balances.totalIncome = Number((Number(db.balances.totalIncome || 0) + delta).toFixed(2));
+          }
+          saveStore(db, false);
+          displayedMainBal = serverBal;
+          render();
+          animateBalanceGain(oldBal, serverBal, delta);
+          toast(`${label}: +৳${delta.toFixed(2)} সেভ হয়েছে!`);
+          return;
+        }
+      } catch (_) {}
+
+      const nextBal = Number((oldBal + delta).toFixed(2));
+      db.balances.main = nextBal;
+      db.balances.totalIncome = Number((Number(db.balances.totalIncome || 0) + delta).toFixed(2));
+      saveStore(db, true);
+      displayedMainBal = nextBal;
+      render();
+      animateBalanceGain(oldBal, nextBal, delta);
+      toast(`${label}: +৳${delta.toFixed(2)} যোগ হয়েছে!`);
+    }
+
+    async function startLuckySpin() {
+      if (isSpinning) return;
+      isSpinning = true;
+      const btn = document.getElementById("spinStartBtn");
+      const disc = document.getElementById("wheelDisc");
+      const resEl = document.getElementById("spinResultTxt");
+      if (btn) btn.disabled = true;
+      if (resEl) resEl.textContent = "চাকা ঘুরছে...";
+
+      const slot = pickWeightedSlot();
+      const targetMod = (360 - slot.deg) % 360;
+      const currentMod = wheelAngle % 360;
+      const extra = (targetMod - currentMod + 360) % 360;
+      wheelAngle += 360 * 5 + extra;
+      if (disc) disc.style.transform = `rotate(${wheelAngle}deg)`;
+
+      setTimeout(async () => {
+        if (resEl) resEl.textContent = `অভিনন্দন! আপনি ৳${slot.amount.toFixed(2)} জিতেছেন`;
+        await awardGameReward(slot.amount, "🎡 Lucky Spin");
+        isSpinning = false;
+        if (btn) btn.disabled = false;
+      }, 3300);
+    }
+
+    function startBombHold() {
+      if (bombBusy || bombHolding) return;
+      bombHolding = true;
+      bombLevel = 0;
+      const btn = document.getElementById("bombHoldBtn");
+      const fill = document.getElementById("bombFill");
+      const st = document.getElementById("bombStatus");
+      btn?.classList.add("charging");
+      if (st) st.textContent = "চার্জ হচ্ছে... ৫৫%–৮৫% এ ছাড়ুন!";
+
+      bombTimer = setInterval(() => {
+        bombLevel += 3;
+        if (fill) fill.style.width = `${Math.min(100, bombLevel)}%`;
+        if (bombLevel >= 100) {
+          clearInterval(bombTimer);
+          bombTimer = null;
+          bombHolding = false;
+          bombBusy = true;
+          btn?.classList.remove("charging");
+          if (st) st.textContent = "💥 Burst! কোনো রিওয়ার্ড নেই।";
+          toast("💥 Burst! আবার চেষ্টা করুন।");
+          setTimeout(() => {
+            bombLevel = 0;
+            if (fill) fill.style.width = "0%";
+            if (st) st.textContent = "রেডি—Hold চাপুন";
+            bombBusy = false;
+          }, 900);
+        }
+      }, 60);
+    }
+
+    async function releaseBombHold() {
+      if (!bombHolding) return;
+      bombHolding = false;
+      clearInterval(bombTimer);
+      bombTimer = null;
+      bombBusy = true;
+
+      const btn = document.getElementById("bombHoldBtn");
+      const fill = document.getElementById("bombFill");
+      const st = document.getElementById("bombStatus");
+      btn?.classList.remove("charging");
+
+      if (bombLevel >= 55 && bombLevel <= 88) {
+        if (st) st.textContent = `✅ Safe Defuse (${bombLevel}%)! +৳0.30`;
+        await awardGameReward(0.30, "💣 Bomb Pass");
+      } else {
+        if (st) st.textContent = `❌ মিস হয়েছে (${bombLevel}%)! ৫৫%–৮৫% লাগবে।`;
+        toast("টার্গেট জোনে ছাড়তে পারেননি!");
+      }
+
+      setTimeout(() => {
+        bombLevel = 0;
+        if (fill) fill.style.width = "0%";
+        if (st) st.textContent = "রেডি—Hold চাপুন";
+        bombBusy = false;
+      }, 900);
+    }
+
+    function nextQuizQuestion() {
+      const a = Math.floor(Math.random() * 35) + 5;
+      const b = Math.floor(Math.random() * 25) + 2;
+      const op = Math.random() < 0.7 ? "+" : "-";
+      const ans = op === "+" ? a + b : Math.max(1, a - b);
+      const qText = op === "+" ? `${a} + ${b} = ?` : `${Math.max(a, b)} - ${Math.min(a, b)} = ?`;
+
+      const set = new Set([ans]);
+      while (set.size < 4) {
+        const offset = Math.floor(Math.random() * 9) + 1;
+        const cand = Math.max(0, ans + (Math.random() < 0.5 ? -offset : offset));
+        set.add(cand);
+      }
+      const opts = Array.from(set).sort(() => Math.random() - 0.5);
+      currentQuiz = { qText, ans, opts };
+
+      document.getElementById("quizQuestion").textContent = qText;
+      document.getElementById("quizFeedback").textContent = "";
+      document.getElementById("quizOptions").innerHTML = opts.map(v =>
+        `<button type="button" class="quiz-opt" onclick="answerQuiz(${v})">${v}</button>`
+      ).join("");
+    }
+
+    async function answerQuiz(chosen) {
+      if (!currentQuiz || quizBusy) return;
+      quizBusy = true;
+      const fb = document.getElementById("quizFeedback");
+      if (Number(chosen) === Number(currentQuiz.ans)) {
+        fb.style.color = "#066133";
+        fb.textContent = "✅ সঠিক উত্তর! +৳0.25 যোগ হচ্ছে...";
+        await awardGameReward(0.25, "🧮 Math Quiz");
+      } else {
+        fb.style.color = "#dc2626";
+        fb.textContent = `❌ ভুল উত্তর! সঠিক উত্তর ছিল ${currentQuiz.ans}`;
+      }
+      setTimeout(() => {
+        quizBusy = false;
+        nextQuizQuestion();
+      }, 900);
+    }
+
     function openSubView(v) { switchTab(v); }
     function copyRefLink() { navigator.clipboard?.writeText(getStore().user.refLink || "").catch(() => {}); toast("রেফার লিংক কপি হয়েছে!"); }
 
@@ -752,68 +1080,6 @@
     }
 
     function openGiftCode() { if (prompt("গিফট কোড লিখুন:")) toast("কোড যাচাই করা হচ্ছে..."); }
-
-    async function openSpin() {
-      if (isSpinning) return;
-      isSpinning = true;
-      const spinTile = document.getElementById("spinTileBtn");
-      spinTile?.classList.add("locked");
-
-      const db = getStore();
-      const u = db.user || {};
-      const uid = getActiveUserId(db);
-      const oldBal = Number(db.balances.main || 0);
-      const delta = 1;
-      pendingSyncUntil = Date.now() + 12000;
-
-      try {
-        const res = await fetch(`${API_BASE}/api/spin`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            userId: uid,
-            reward: delta,
-            name: u.name || "",
-            username: u.username || "",
-            avatarText: u.avatarText || "TF",
-            user: {
-              id: uid,
-              tgId: uid,
-              name: u.name || "",
-              username: u.username || "",
-              avatarText: u.avatarText || "TF",
-              balances: db.balances
-            }
-          })
-        });
-        const data = await res.json();
-        if (res.ok && data?.ok) {
-          const serverBal = Number(data.balance ?? (oldBal + delta));
-          db.balances.main = serverBal;
-          db.user.balance = serverBal;
-          if (data.user?.balances) {
-            db.balances = { ...db.balances, ...data.user.balances, main: serverBal };
-          } else {
-            db.balances.totalIncome = Number((Number(db.balances.totalIncome || 0) + delta).toFixed(2));
-          }
-          saveStore(db, false);
-          displayedMainBal = serverBal;
-          render();
-          animateBalanceGain(oldBal, serverBal, Number(data.reward || delta));
-          toast(`🎡 +৳${Number(data.reward || delta).toFixed(2)} সেভ হয়েছে!`);
-        } else {
-          toast(`⚠️ সেভ হয়নি: ${data?.error || "Server error"}`);
-        }
-      } catch (_) {
-        toast("⚠️ নেটওয়ার্ক সমস্যা, আবার চেষ্টা করুন।");
-      } finally {
-        setTimeout(() => {
-          isSpinning = false;
-          spinTile?.classList.remove("locked");
-        }, 1200);
-      }
-    }
-
     function openWithdrawModal() { toast("উইথড্র রিকোয়েস্ট শীঘ্রই আপডেট হচ্ছে।"); }
     function openDepositModal() { toast("ডিপোজিট অপশন শীঘ্রই আপডেট হচ্ছে।"); }
 
@@ -888,7 +1154,7 @@
     }
 
     async function syncAppFromServer() {
-      if (isSpinning) return;
+      if (isSpinning || bombHolding || Date.now() < pendingSyncUntil) return;
       try {
         const current = getStore();
         const uid = getActiveUserId(current);
@@ -898,17 +1164,16 @@
         if (data?.user) {
           userInbox = Array.isArray(data.user.inbox) ? data.user.inbox : [];
           const serverBal = Number(data.user.balance ?? data.user.balances?.main ?? 0);
-          const finalBal = serverBal;
 
           current.balances = {
             ...current.balances,
             ...(data.user.balances && typeof data.user.balances === "object" ? data.user.balances : {}),
-            main: finalBal
+            main: serverBal
           };
-          current.user.balance = finalBal;
+          current.user.balance = serverBal;
           current.referrals.gen1Count = Number(data.user.referralsCount ?? current.referrals.gen1Count ?? 0);
           saveStore(current, false);
-          displayedMainBal = finalBal;
+          displayedMainBal = serverBal;
         }
         if (data?.settings && typeof data.settings === "object") {
           current.settings = { ...current.settings, ...data.settings };
@@ -920,6 +1185,7 @@
       } catch (_) {}
     }
 
+    nextQuizQuestion();
     render();
     checkGateState();
     syncAppFromServer();
