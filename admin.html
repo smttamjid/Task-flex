@@ -3,74 +3,145 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Task Flex Admin Panel</title>
+  <title>Master Admin Control Panel</title>
   <style>
+    :root {
+      --bg: #0b1020;
+      --card: #121a2f;
+      --card-2: #18223d;
+      --line: #27355a;
+      --txt: #e5e7eb;
+      --muted: #94a3b8;
+      --accent: #7c3aed;
+      --accent-2: #2563eb;
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hind Siliguri", sans-serif; }
-    body { background: #f3f4f6; color: #111827; padding: 16px; }
-    .wrap { max-width: 980px; margin: 0 auto; }
-    .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
-    .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; padding: 14px; margin-bottom: 12px; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
-    .stat-lbl { font-size: 12px; color: #6b7280; font-weight: 700; }
-    .stat-val { font-size: 20px; font-weight: 900; color: #066133; margin-top: 4px; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { border-bottom: 1px solid #e5e7eb; padding: 9px 8px; text-align: left; }
-    input, textarea { width: 100%; border: 1px solid #d1d5db; border-radius: 8px; padding: 8px 10px; font-size: 13px; margin-bottom: 8px; }
-    button { border: none; border-radius: 8px; padding: 7px 12px; font-size: 12px; font-weight: 700; cursor: pointer; background: #0b8447; color: #fff; }
-    button.danger { background: #dc2626; }
-    button.secondary { background: #e5e7eb; color: #111827; }
-    .toast { position: fixed; bottom: 18px; right: 18px; background: #111827; color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 13px; display: none; z-index: 999; }
+    body { background: var(--bg); color: var(--txt); padding: 14px; }
+    .wrap { max-width: 960px; margin: 0 auto; }
+    .header { background: linear-gradient(135deg, #161f3a, #11182c); border: 1px solid var(--line); border-radius: 16px; padding: 14px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .brand-title { font-size: 18px; font-weight: 800; letter-spacing: .3px; }
+    .brand-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .pill-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+    .pill { background: rgba(16,185,129,.14); color: #6ee7b7; border: 1px solid rgba(16,185,129,.35); padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+    .kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+    @media (min-width: 720px) { .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+    .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
+    .kpi-lbl { font-size: 11px; color: var(--muted); font-weight: 700; text-transform: uppercase; }
+    .kpi-val { font-size: 22px; font-weight: 900; margin-top: 6px; }
+    .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
+    .tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 12px; }
+    .tab { background: var(--card); color: var(--muted); border: 1px solid var(--line); border-radius: 10px; padding: 9px 14px; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+    .tab.active { background: linear-gradient(90deg, var(--accent-2), var(--accent)); color: #fff; border-color: transparent; }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+    .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+    .chip { background: var(--card-2); color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; font-size: 12px; font-weight: 700; cursor: pointer; }
+    .chip.active { background: var(--warn); color: #111827; border-color: transparent; }
+    input, select, textarea { width: 100%; background: #0d1426; color: var(--txt); border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; font-size: 13px; margin-bottom: 9px; }
+    button { border: none; border-radius: 10px; padding: 8px 12px; font-size: 12px; font-weight: 700; cursor: pointer; color: #fff; background: var(--accent-2); }
+    .btn-ok { background: var(--ok); color: #052e16; }
+    .btn-err { background: var(--err); }
+    .btn-warn { background: var(--warn); color: #111827; }
+    .btn-ghost { background: var(--card-2); border: 1px solid var(--line); color: var(--txt); }
+    .btn-grad { width: 100%; padding: 12px; font-size: 14px; background: linear-gradient(90deg, var(--accent-2), var(--accent)); }
+    .item-card { background: var(--card-2); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 10px; }
+    .row-between { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .badge { font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 999px; background: rgba(148,163,184,.18); }
+    .badge.pending { background: rgba(245,158,11,.2); color: #fcd34d; }
+    .badge.paid { background: rgba(16,185,129,.2); color: #6ee7b7; }
+    .badge.rejected { background: rgba(239,68,68,.2); color: #fca5a5; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 8px 0; }
+    .mini-box { background: #0d1426; border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+    .mini-lbl { font-size: 10px; color: var(--muted); font-weight: 700; }
+    .mini-val { font-size: 14px; font-weight: 800; margin-top: 2px; }
+    .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+    @media (min-width: 640px) { .actions.four { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+    .switch { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; }
+    .toast { position: fixed; bottom: 16px; right: 16px; background: #111827; border: 1px solid var(--line); color: #fff; padding: 10px 15px; border-radius: 12px; font-size: 13px; display: none; z-index: 999; }
+    .locked-overlay { position: fixed; inset: 0; background: rgba(8,12,24,.95); display: none; align-items: center; justify-content: center; z-index: 900; padding: 16px; }
+    .locked-box { width: 100%; max-width: 360px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px; text-align: center; }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <div class="top">
-      <h2>Task Flex Admin Panel</h2>
-      <div style="display:flex;gap:8px;">
-        <button class="secondary" onclick="pullState()">🔄 Reload Server</button>
-        <button onclick="saveSettings()">💾 Save Settings</button>
+    <div class="header">
+      <div>
+        <div class="brand-title" id="hdrBrand">BD ADS EARNING</div>
+        <div class="brand-sub">Master Admin Control Panel</div>
+        <div class="pill-row">
+          <span class="pill" id="onlinePill">● 0 Active</span>
+          <button class="btn-err" onclick="lockPanel()">🔒 Lock</button>
+          <button class="btn-ghost" onclick="pullState()">🔄 Sync</button>
+        </div>
       </div>
     </div>
 
-    <div class="grid" style="margin-bottom:12px;">
-      <div class="card"><div class="stat-lbl">Total Users</div><div class="stat-val" id="sUsers">0</div></div>
-      <div class="card"><div class="stat-lbl">Total Balance</div><div class="stat-val" id="sBal">৳0.00</div></div>
-      <div class="card"><div class="stat-lbl">Withdrawals</div><div class="stat-val" id="sWd">0</div></div>
+    <div class="kpis">
+      <div class="kpi"><div class="kpi-lbl">Total Members</div><div class="kpi-val" id="kUsers" style="color:#60a5fa;">0</div><div class="kpi-sub">Registered accounts</div></div>
+      <div class="kpi"><div class="kpi-lbl">Pending Withdrawals</div><div class="kpi-val" id="kPending" style="color:#fbbf24;">0</div><div class="kpi-sub" id="kPendingAmt">৳0.00</div></div>
+      <div class="kpi"><div class="kpi-lbl">Total Paid Out</div><div class="kpi-val" id="kPaid" style="color:#34d399;">৳0.00</div><div class="kpi-sub">Approved payouts</div></div>
+      <div class="kpi"><div class="kpi-lbl">Total Balances</div><div class="kpi-val" id="kBal" style="color:#c084fc;">৳0.00</div><div class="kpi-sub">Active liability</div></div>
     </div>
 
-    <div class="card">
-      <h3 style="margin-bottom:8px;">Settings</h3>
-      <input id="cfgBrand" placeholder="Brand Name" />
-      <input id="cfgNotice" placeholder="Notice Text" />
-      <input id="cfgSpinReward" type="number" step="0.1" placeholder="Spin Reward (e.g. 1)" />
+    <div class="tabs">
+      <button class="tab active" data-tab="wd" onclick="switchTab('wd')">💸 Withdrawals</button>
+      <button class="tab" data-tab="users" onclick="switchTab('users')">👥 Members</button>
+      <button class="tab" data-tab="ads" onclick="switchTab('ads')">🎮 Games & Ads</button>
+      <button class="tab" data-tab="msg" onclick="switchTab('msg')">📢 Broadcast</button>
     </div>
 
-    <div class="card">
-      <h3 style="margin-bottom:8px;">Send Message</h3>
-      <input id="msgUserId" placeholder="User ID (empty for all)" />
-      <input id="msgTitle" placeholder="Title" value="অ্যাডমিন সতর্কবার্তা" />
-      <textarea id="msgText" rows="2" placeholder="Message text..."></textarea>
-      <button onclick="sendAdminMessage()">📩 Send</button>
-    </div>
-
-    <div class="card">
-      <h3 style="margin-bottom:8px;">Users</h3>
-      <div style="overflow:auto;">
-        <table>
-          <thead><tr><th>ID</th><th>Name</th><th>Balance</th><th>Status</th><th>Action</th></tr></thead>
-          <tbody id="usersTbody"></tbody>
-        </table>
+    <section id="tab-wd" class="panel active">
+      <div class="card">
+        <div class="filters">
+          <button class="chip active" data-f="pending" onclick="setWdFilter('pending')">Pending</button>
+          <button class="chip" data-f="paid" onclick="setWdFilter('paid')">Paid</button>
+          <button class="chip" data-f="rejected" onclick="setWdFilter('rejected')">Rejected</button>
+          <button class="chip" data-f="all" onclick="setWdFilter('all')">All</button>
+        </div>
+        <input id="wdSearch" placeholder="Search name, ID, or method..." oninput="renderWd()" />
+        <div id="wdList"></div>
       </div>
-    </div>
+    </section>
 
-    <div class="card">
-      <h3 style="margin-bottom:8px;">Withdrawals</h3>
-      <div style="overflow:auto;">
-        <table>
-          <thead><tr><th>ID</th><th>User</th><th>Amount</th><th>Status</th><th>Action</th></tr></thead>
-          <tbody id="wdTbody"></tbody>
-        </table>
+    <section id="tab-users" class="panel">
+      <div class="card">
+        <input id="userSearch" placeholder="Search user by name or ID..." oninput="renderUsers()" />
+        <div id="usersList"></div>
       </div>
+    </section>
+
+    <section id="tab-ads" class="panel">
+      <div class="card">
+        <h3 style="margin-bottom:10px;">General & Spin Settings</h3>
+        <input id="cfgBrand" placeholder="Brand Name" />
+        <input id="cfgNotice" placeholder="Notice Text" />
+        <input id="cfgSpinReward" type="number" step="0.1" placeholder="Spin Reward (e.g. 1)" />
+      </div>
+      <div id="gamesContainer"></div>
+      <button class="btn-grad" onclick="saveGamesAndSettings()">💾 Save Game & Ad Settings</button>
+    </section>
+
+    <section id="tab-msg" class="panel">
+      <div class="card">
+        <h3 style="margin-bottom:10px;">Send Admin Message</h3>
+        <input id="msgUserId" placeholder="User ID (empty for all)" />
+        <input id="msgTitle" placeholder="Title" value="অ্যাডমিন সতর্কবার্তা" />
+        <textarea id="msgText" rows="3" placeholder="Message text..."></textarea>
+        <button class="btn-grad" onclick="sendAdminMessage()">📩 Send Message</button>
+      </div>
+    </section>
+  </div>
+
+  <div id="lockedOverlay" class="locked-overlay">
+    <div class="locked-box">
+      <h3 style="margin-bottom:8px;">Panel Locked</h3>
+      <p style="font-size:12px;color:var(--muted);margin-bottom:12px;">Admin key দিয়ে আনলক করুন</p>
+      <input id="unlockKeyInput" type="password" placeholder="Enter Admin Key" />
+      <button class="btn-grad" onclick="unlockPanel()">Unlock</button>
     </div>
   </div>
 
@@ -78,41 +149,102 @@
 
   <script>
     const API_BASE = "https://task-flex.smttamjid.workers.dev";
+    let wdFilter = "pending";
+    let _ak = localStorage.getItem("tf_admin_key");
+
+    const DEFAULT_GAMES = [
+      { id: "spin", title: "1. Spin & Earn", sub: "Quick Reward Wheel", enabled: true, reward: 1, network: "Direct Link", zone: "" },
+      { id: "tictactoe", title: "2. Tic Tac Toe", sub: "Beat AI Mini-Game", enabled: true, reward: 10, network: "Monetag / SDK Zone ID", zone: "" },
+      { id: "math", title: "3. Math Solve", sub: "Quick Quiz Game", enabled: true, reward: 10, network: "Direct Link", zone: "" }
+    ];
 
     function toast(msg) {
       const el = document.getElementById("toast");
-      if (!el) return;
       el.textContent = msg;
       el.style.display = "block";
-      clearTimeout(window._admT);
-      window._admT = setTimeout(() => { el.style.display = "none"; }, 2600);
+      clearTimeout(window._t);
+      window._t = setTimeout(() => { el.style.display = "none"; }, 2600);
+    }
+
+    function getAdminKey() {
+      if (_ak === null) {
+        _ak = prompt("অ্যাডমিন কী দিন:") || "";
+        localStorage.setItem("tf_admin_key", _ak);
+      }
+      return _ak;
+    }
+
+    const _origFetch = window.fetch.bind(window);
+    window.fetch = async (u, o = {}) => {
+      const urlStr = typeof u === "string" ? u : (u?.url || "");
+      const needsKey = urlStr.includes("/api/admin/") || (urlStr.includes("/api/state") && !urlStr.includes("userId"));
+      if (needsKey) {
+        o = { ...o, headers: { ...(o.headers || {}), "x-admin-key": getAdminKey() } };
+      }
+      const res = await _origFetch(u, o);
+      if (needsKey && res.status === 401) {
+        localStorage.removeItem("tf_admin_key");
+        _ak = null;
+        toast("❌ ভুল অ্যাডমিন কী!");
+      }
+      return res;
+    };
+
+    function lockPanel() {
+      localStorage.removeItem("tf_admin_key");
+      _ak = null;
+      document.getElementById("lockedOverlay").style.display = "flex";
+    }
+
+    function unlockPanel() {
+      const val = document.getElementById("unlockKeyInput").value.trim();
+      _ak = val;
+      localStorage.setItem("tf_admin_key", val);
+      document.getElementById("lockedOverlay").style.display = "none";
+      pullState();
+    }
+
+    function switchTab(name) {
+      document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
+      document.querySelectorAll(".panel").forEach(p => p.classList.toggle("active", p.id === "tab-" + name));
+    }
+
+    function setWdFilter(f) {
+      wdFilter = f;
+      document.querySelectorAll(".chip").forEach(c => c.classList.toggle("active", c.dataset.f === f));
+      renderWd();
     }
 
     function ensureDefaults(raw) {
       const p = raw && typeof raw === "object" ? raw : {};
+      const settings = p.settings && typeof p.settings === "object" ? p.settings : {};
+      const games = Array.isArray(settings.gameSettings) && settings.gameSettings.length
+        ? settings.gameSettings
+        : DEFAULT_GAMES;
       return {
         users: Array.isArray(p.users) ? p.users : [],
         withdrawals: Array.isArray(p.withdrawals) ? p.withdrawals : [],
         dailyTasks: Array.isArray(p.dailyTasks) ? p.dailyTasks : [],
         messages: Array.isArray(p.messages) ? p.messages : [],
-        settings: p.settings && typeof p.settings === "object" ? p.settings : { brandName: "Task Flex", notice: "", spinReward: 1 }
+        settings: { brandName: "BD ADS EARNING", notice: "", spinReward: 1, ...settings, gameSettings: games }
       };
     }
 
     function getDB() {
-      let p = {};
-      try { p = JSON.parse(localStorage.getItem("taskflex_admin_db") || "{}"); } catch (_) {}
-      return ensureDefaults(p);
+      try { return ensureDefaults(JSON.parse(localStorage.getItem("taskflex_admin_db") || "{}")); }
+      catch (_) { return ensureDefaults({}); }
     }
 
-    function saveDB(db) {
+    function saveDB(db, syncRemote = true) {
       const clean = ensureDefaults(db);
       localStorage.setItem("taskflex_admin_db", JSON.stringify(clean));
-      fetch(`${API_BASE}/api/admin/sync`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(clean)
-      }).catch(() => {});
+      if (syncRemote) {
+        fetch(`${API_BASE}/api/admin/sync`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(clean)
+        }).catch(() => {});
+      }
     }
 
     async function userActionApi(payload) {
@@ -125,54 +257,100 @@
       } catch (_) {}
     }
 
-    function deleteUser(id) {
-      if (!confirm("আপনি কি নিশ্চিত এই ইউজারকে ডিলিট করবেন?")) return;
+    async function pullState() {
+      try {
+        const res = await fetch(`${API_BASE}/api/state`, { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        saveDB(data, false);
+        renderAll();
+        toast("সার্ভার থেকে সিঙ্ক হয়েছে");
+      } catch (_) {}
+    }
+
+    function adjustBalancePrompt(id, currentBal) {
+      const input = prompt(`বর্তমান ব্যালেন্স: ৳${Number(currentBal || 0).toFixed(2)}\nকত যোগ বা বিয়োগ করবেন? (যেমন 50 বা -20)`);
+      if (input === null) return;
+      const amt = Number(input);
+      if (!Number.isFinite(amt) || amt === 0) return toast("সঠিক সংখ্যা দিন");
       const db = getDB();
-      db.users = db.users.filter(x => String(x.id) !== String(id));
-      saveDB(db);
-      userActionApi({ userId: id, action: "delete" });
+      const u = db.users.find(x => String(x.id) === String(id));
+      if (u) u.balance = Number((Number(u.balance || 0) + amt).toFixed(2));
+      saveDB(db, false);
+      userActionApi({ userId: id, action: "adjust_balance", amount: amt });
       renderAll();
-      toast("ইউজার ডিলিট করা হয়েছে!");
+      toast("ব্যালেন্স আপডেট হয়েছে");
     }
 
     function toggleBan(id, banned) {
       const db = getDB();
       const u = db.users.find(x => String(x.id) === String(id));
       if (u) u.banned = !banned;
-      saveDB(db);
+      saveDB(db, false);
       userActionApi({ userId: id, action: banned ? "unban" : "ban" });
       renderAll();
+    }
+
+    function toggleBanAds(id, bannedAds) {
+      const db = getDB();
+      const u = db.users.find(x => String(x.id) === String(id));
+      if (u) u.bannedAds = !bannedAds;
+      saveDB(db, false);
+      userActionApi({ userId: id, action: bannedAds ? "unban_ads" : "ban_ads" });
+      renderAll();
+      toast(bannedAds ? "Ads unbanned" : "Ads banned");
+    }
+
+    function deleteUser(id) {
+      if (!confirm("এই ইউজারকে ডিলিট করবেন?")) return;
+      const db = getDB();
+      db.users = db.users.filter(x => String(x.id) !== String(id));
+      saveDB(db, false);
+      userActionApi({ userId: id, action: "delete" });
+      renderAll();
+      toast("ইউজার ডিলিট হয়েছে");
     }
 
     function updateWd(id, status) {
       const db = getDB();
       const w = db.withdrawals.find(x => String(x.id) === String(id));
       if (!w) return;
-      w.status = status;
+      let reason = "";
       if (status === "rejected") {
+        reason = prompt("রিজেক্ট করার কারণ (ঐচ্ছিক):") || "অ্যাডমিন কর্তৃক বাতিল";
+        w.rejectReason = reason;
         const u = db.users.find(x => String(x.id) === String(w.userId));
         if (u) u.balance = Number(u.balance || 0) + Number(w.amount || 0);
         userActionApi({ userId: w.userId, action: "adjust_balance", amount: Number(w.amount || 0) });
       }
-      saveDB(db);
+      w.status = status;
+      saveDB(db, true);
       renderAll();
-      toast(status === "paid" ? "উইথড্র অ্যাপ্রুভ হয়েছে!" : "রিজেক্ট ও ব্যালেন্স রিফান্ড হয়েছে!");
+      toast(status === "paid" ? "Paid মার্ক হয়েছে" : "Rejected ও Refund হয়েছে");
     }
 
-    function saveSettings() {
+    function saveGamesAndSettings() {
       const db = getDB();
-      db.settings.brandName = document.getElementById("cfgBrand").value.trim() || "Task Flex";
+      db.settings.brandName = document.getElementById("cfgBrand").value.trim() || "BD ADS EARNING";
       db.settings.notice = document.getElementById("cfgNotice").value.trim();
       db.settings.spinReward = Number(document.getElementById("cfgSpinReward").value || 1);
-      saveDB(db);
-      toast("Settings saved!");
+      db.settings.gameSettings = db.settings.gameSettings.map((g, i) => ({
+        ...g,
+        enabled: document.getElementById(`g_en_${i}`).checked,
+        reward: Number(document.getElementById(`g_rw_${i}`).value || 0),
+        network: document.getElementById(`g_net_${i}`).value,
+        zone: document.getElementById(`g_zn_${i}`).value.trim()
+      }));
+      saveDB(db, true);
+      renderAll();
+      toast("Game & Ad settings saved");
     }
 
     async function sendAdminMessage() {
       const userId = document.getElementById("msgUserId").value.trim();
       const title = document.getElementById("msgTitle").value.trim() || "অ্যাডমিন সতর্কবার্তা";
       const text = document.getElementById("msgText").value.trim();
-      if (!text) return toast("Message text required");
+      if (!text) return toast("Message text দিন");
       const res = await fetch(`${API_BASE}/api/admin/send-message`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -180,125 +358,126 @@
       });
       if (res.ok) {
         document.getElementById("msgText").value = "";
-        toast("Message sent!");
+        toast("Message পাঠানো হয়েছে");
         pullState();
       }
     }
 
-    async function pullState() {
-      try {
-        const res = await fetch(`${API_BASE}/api/state`, { cache: "no-store" });
-        if (!res.ok) return;
-        const data = await res.json();
-        const clean = ensureDefaults(data);
-        localStorage.setItem("taskflex_admin_db", JSON.stringify(clean));
-        renderAll();
-      } catch (_) {}
+    function renderWd() {
+      const db = getDB();
+      const q = (document.getElementById("wdSearch")?.value || "").toLowerCase().trim();
+      const list = db.withdrawals.filter(w => {
+        const st = (w.status || "pending").toLowerCase();
+        if (wdFilter !== "all" && st !== wdFilter) return false;
+        if (!q) return true;
+        return String(w.id || "").toLowerCase().includes(q)
+          || String(w.userId || "").toLowerCase().includes(q)
+          || String(w.method || "").toLowerCase().includes(q);
+      });
+      document.getElementById("wdList").innerHTML = list.map(w => {
+        const st = (w.status || "pending").toLowerCase();
+        return `
+          <div class="item-card">
+            <div class="row-between">
+              <div><strong>${w.userId || "User"}</strong> <span style="color:var(--muted);font-size:12px;">#${w.id || ""}</span></div>
+              <span class="badge ${st}">${st.toUpperCase()}</span>
+            </div>
+            <div class="grid-2">
+              <div class="mini-box"><div class="mini-lbl">METHOD</div><div class="mini-val">${w.method || "N/A"}</div></div>
+              <div class="mini-box"><div class="mini-lbl">AMOUNT</div><div class="mini-val">৳${Number(w.amount || 0).toFixed(2)}</div></div>
+            </div>
+            ${w.rejectReason ? `<div style="font-size:12px;color:#fca5a5;margin-bottom:6px;">Reason: ${w.rejectReason}</div>` : ""}
+            <div class="actions">
+              <button class="btn-ok" onclick="updateWd('${w.id}', 'paid')">✓ Approve (Paid)</button>
+              <button class="btn-err" onclick="updateWd('${w.id}', 'rejected')">✕ Reject & Refund</button>
+            </div>
+          </div>
+        `;
+      }).join("") || `<div style="color:var(--muted);font-size:13px;">কোনো withdrawal নেই</div>`;
+    }
+
+    function renderUsers() {
+      const db = getDB();
+      const q = (document.getElementById("userSearch")?.value || "").toLowerCase().trim();
+      const list = db.users.filter(u => !q
+        || String(u.id || "").toLowerCase().includes(q)
+        || String(u.name || "").toLowerCase().includes(q));
+      document.getElementById("usersList").innerHTML = list.map(u => {
+        const bal = Number(u.balance ?? u.balances?.main ?? 0);
+        const refC = Number(u.referralsCount ?? 0);
+        return `
+          <div class="item-card">
+            <div class="row-between">
+              <div>
+                <strong>${u.name || "User"}</strong>
+                <div style="font-size:12px;color:var(--muted);">ID: ${u.id}</div>
+              </div>
+              <div style="text-align:right;">
+                <div style="font-weight:800;color:#fbbf24;">৳${bal.toFixed(2)}</div>
+                <span class="badge ${u.banned ? "rejected" : "paid"}">${u.banned ? "SUSPENDED" : "ACTIVE"}</span>
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="mini-box"><div class="mini-lbl">REFERRALS</div><div class="mini-val">${refC}</div></div>
+              <div class="mini-box"><div class="mini-lbl">ADS STATUS</div><div class="mini-val">${u.bannedAds ? "BANNED" : "ALLOWED"}</div></div>
+            </div>
+            <div class="actions four">
+              <button class="btn-ghost" onclick="adjustBalancePrompt('${u.id}', ${bal})">Balance</button>
+              <button class="btn-warn" onclick="toggleBan('${u.id}', ${Boolean(u.banned)})">${u.banned ? "Unsuspend" : "Suspend"}</button>
+              <button class="btn-ghost" onclick="toggleBanAds('${u.id}', ${Boolean(u.bannedAds)})">${u.bannedAds ? "Allow Ads" : "Ban Ads"}</button>
+              <button class="btn-err" onclick="deleteUser('${u.id}')">Delete</button>
+            </div>
+          </div>
+        `;
+      }).join("") || `<div style="color:var(--muted);font-size:13px;">কোনো user নেই</div>`;
+    }
+
+    function renderGames() {
+      const db = getDB();
+      const games = db.settings.gameSettings || DEFAULT_GAMES;
+      document.getElementById("gamesContainer").innerHTML = games.map((g, i) => `
+        <div class="card">
+          <div class="row-between" style="margin-bottom:10px;">
+            <div><strong>${g.title}</strong><div style="font-size:12px;color:var(--muted);">${g.sub || ""}</div></div>
+            <label class="switch"><input type="checkbox" id="g_en_${i}" ${g.enabled ? "checked" : ""} /> Active</label>
+          </div>
+          <label style="font-size:11px;color:var(--muted);">WIN REWARD</label>
+          <input id="g_rw_${i}" type="number" step="0.1" value="${g.reward ?? 1}" />
+          <label style="font-size:11px;color:var(--muted);">AD NETWORK TYPE</label>
+          <select id="g_net_${i}">
+            <option ${g.network === "Direct Link" ? "selected" : ""}>Direct Link</option>
+            <option ${g.network === "Monetag / SDK Zone ID" ? "selected" : ""}>Monetag / SDK Zone ID</option>
+            <option ${g.network === "Adsterra" ? "selected" : ""}>Adsterra</option>
+          </select>
+          <label style="font-size:11px;color:var(--muted);">ZONE ID / SCRIPT / DIRECT URL</label>
+          <input id="g_zn_${i}" value="${g.zone || ""}" placeholder="https://..." />
+        </div>
+      `).join("");
     }
 
     function renderAll() {
       const db = getDB();
-      const totalBal = db.users.reduce((sum, u) => sum + Number(u.balance ?? u.balances?.main ?? 0), 0);
-      document.getElementById("sUsers").textContent = String(db.users.length);
-      document.getElementById("sBal").textContent = `৳${totalBal.toFixed(2)}`;
-      document.getElementById("sWd").textContent = String(db.withdrawals.length);
+      const totalBal = db.users.reduce((s, u) => s + Number(u.balance ?? u.balances?.main ?? 0), 0);
+      const pendingWds = db.withdrawals.filter(w => (w.status || "pending") === "pending");
+      const pendingAmt = pendingWds.reduce((s, w) => s + Number(w.amount || 0), 0);
+      const paidAmt = db.withdrawals.filter(w => w.status === "paid").reduce((s, w) => s + Number(w.amount || 0), 0);
 
-      document.getElementById("cfgBrand").value = db.settings.brandName || "Task Flex";
+      document.getElementById("hdrBrand").textContent = db.settings.brandName || "BD ADS EARNING";
+      document.getElementById("onlinePill").textContent = `● ${db.users.length} Members`;
+      document.getElementById("kUsers").textContent = String(db.users.length);
+      document.getElementById("kPending").textContent = String(pendingWds.length);
+      document.getElementById("kPendingAmt").textContent = `৳${pendingAmt.toFixed(2)}`;
+      document.getElementById("kPaid").textContent = `৳${paidAmt.toFixed(2)}`;
+      document.getElementById("kBal").textContent = `৳${totalBal.toFixed(2)}`;
+
+      document.getElementById("cfgBrand").value = db.settings.brandName || "BD ADS EARNING";
       document.getElementById("cfgNotice").value = db.settings.notice || "";
       document.getElementById("cfgSpinReward").value = db.settings.spinReward ?? 1;
 
-      document.getElementById("usersTbody").innerHTML = db.users.map(u => `
-        <tr>
-          <td>${u.id}</td>
-          <td>${u.name || ""}</td>
-          <td>৳${Number(u.balance ?? u.balances?.main ?? 0).toFixed(2)}</td>
-          <td>${u.banned ? "Banned" : "Active"}</td>
-          <td style="display:flex;gap:6px;">
-            <button class="secondary" onclick="toggleBan('${u.id}', ${Boolean(u.banned)})">${u.banned ? "Unban" : "Ban"}</button>
-            <button class="danger" onclick="deleteUser('${u.id}')">Delete</button>
-          </td>
-        </tr>
-      `).join("") || `<tr><td colspan="5">No users</td></tr>`;
-
-      document.getElementById("wdTbody").innerHTML = db.withdrawals.map(w => `
-        <tr>
-          <td>${w.id || ""}</td>
-          <td>${w.userId || ""}</td>
-          <td>৳${Number(w.amount || 0).toFixed(2)}</td>
-          <td>${w.status || "pending"}</td>
-          <td style="display:flex;gap:6px;">
-            <button onclick="updateWd('${w.id}', 'paid')">Paid</button>
-            <button class="danger" onclick="updateWd('${w.id}', 'rejected')">Reject</button>
-          </td>
-        </tr>
-      `).join("") || `<tr><td colspan="5">No withdrawals</td></tr>`;
+      renderWd();
+      renderUsers();
+      renderGames();
     }
-
-    // ===== FIX BLOCK =====
-    let _ak = localStorage.getItem("tf_admin_key");
-    function getAdminKey() {
-      if (_ak === null) {
-        _ak = prompt("অ্যাডমিন কী দিন:") || "";
-        localStorage.setItem("tf_admin_key", _ak);
-      }
-      return _ak;
-    }
-    const _origFetch = window.fetch.bind(window);
-    window.fetch = async (u, o = {}) => {
-      const urlStr = typeof u === "string" ? u : (u?.url || "");
-      const needsKey =
-        urlStr.includes("/api/admin/") ||
-        (urlStr.includes("/api/state") && !urlStr.includes("userId"));
-      if (needsKey) {
-        o = { ...o, headers: { ...(o.headers || {}), "x-admin-key": getAdminKey() } };
-      }
-      const res = await _origFetch(u, o);
-      if (needsKey && res.status === 401) {
-        localStorage.removeItem("tf_admin_key");
-        _ak = null;
-        toast("❌ ভুল অ্যাডমিন কী! রিফ্রেশ দিয়ে আবার দিন।");
-      }
-      return res;
-    };
-
-    function getDB() {
-      let p = {};
-      try { p = JSON.parse(localStorage.getItem("taskflex_admin_db") || "{}"); } catch (_) {}
-      return ensureDefaults(p);
-    }
-    function saveDB(db) {
-      const clean = ensureDefaults(db);
-      localStorage.setItem("taskflex_admin_db", JSON.stringify(clean));
-      fetch(`${API_BASE}/api/admin/sync`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(clean)
-      }).catch(() => {});
-    }
-    function deleteUser(id) {
-      if (!confirm("আপনি কি নিশ্চিত এই ইউজারকে ডিলিট করবেন?")) return;
-      const db = getDB();
-      db.users = db.users.filter(x => String(x.id) !== String(id));
-      saveDB(db);
-      userActionApi({ userId: id, action: "delete" });
-      renderAll();
-      toast("ইউজার ডিলিট করা হয়েছে!");
-    }
-    function updateWd(id, status) {
-      const db = getDB();
-      const w = db.withdrawals.find(x => String(x.id) === String(id));
-      if (!w) return;
-      w.status = status;
-      if (status === "rejected") {
-        const u = db.users.find(x => String(x.id) === String(w.userId));
-        if (u) u.balance = Number(u.balance || 0) + Number(w.amount || 0);
-        userActionApi({ userId: w.userId, action: "adjust_balance", amount: Number(w.amount || 0) });
-      }
-      saveDB(db);
-      renderAll();
-      toast(status === "paid" ? "উইথড্র অ্যাপ্রুভ হয়েছে!" : "রিজেক্ট ও ব্যালেন্স রিফান্ড হয়েছে!");
-    }
-    // ===== FIX BLOCK END =====
 
     renderAll();
     pullState();
