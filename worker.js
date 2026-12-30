@@ -66,6 +66,7 @@ export default {
         balance,
         balances: { ...incomingBalances, ...baseBalances, main: balance },
         banned: Boolean(base.banned ?? u.banned ?? false),
+        bannedAds: Boolean(base.bannedAds ?? u.bannedAds ?? false),
         referralsCount,
         inbox: Array.isArray(base.inbox) ? base.inbox : (Array.isArray(u.inbox) ? u.inbox : [])
       };
@@ -210,6 +211,8 @@ export default {
         const user = { ...current.users[idx], balance: Number(current.users[idx].balance ?? 0) };
         if (action === "ban") user.banned = true;
         if (action === "unban") user.banned = false;
+        if (action === "ban_ads") user.bannedAds = true;
+        if (action === "unban_ads") user.bannedAds = false;
         if (action === "adjust_balance" && Number.isFinite(amount)) user.balance = Number((user.balance + amount).toFixed(2));
         if (action === "set_balance" && Number.isFinite(amount)) user.balance = Number(amount.toFixed(2));
 
