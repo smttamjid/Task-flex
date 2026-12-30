@@ -112,15 +112,30 @@
     .reward-chip { background: var(--green-soft); color: var(--green-dark); font-size: 12px; font-weight: 800; padding: 4px 10px; border-radius: 999px; }
     .act-btn { width: 100%; border: none; border-radius: 10px; padding: 10px; background: var(--green); color: #fff; font-size: 13px; font-weight: 800; cursor: pointer; margin-top: 8px; }
 
-    /* Game Zone Styles */
-    .game-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
-    .game-tab { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 6px; font-size: 12px; font-weight: 800; cursor: pointer; color: var(--text); }
-    .game-tab.active { background: var(--green); color: #fff; border-color: var(--green); }
+    /* Vertical Game Zone List & Stage */
+    .game-stack { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
+    .game-card-btn {
+      width: 100%; background: var(--surface); border: 1.5px solid var(--border);
+      border-radius: 16px; padding: 13px 14px; display: flex; align-items: center;
+      justify-content: space-between; gap: 12px; cursor: pointer; text-align: left;
+    }
+    .game-card-btn.active { border-color: var(--green); background: var(--green-soft); }
+    .game-card-left { display: flex; align-items: center; gap: 12px; }
+    .game-logo {
+      width: 48px; height: 48px; border-radius: 14px; background: var(--tile);
+      border: 1px solid var(--border); display: grid; place-items: center; font-size: 26px; flex-shrink: 0;
+    }
+    .game-card-title { font-size: 15px; font-weight: 900; color: var(--text); }
+    .game-card-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .game-play-pill {
+      background: var(--green); color: #fff; font-size: 12px; font-weight: 800;
+      padding: 6px 12px; border-radius: 999px; white-space: nowrap;
+    }
     .game-box { display: none; }
     .game-box.active { display: block; }
 
-    .wheel-wrap { position: relative; width: 230px; height: 230px; margin: 12px auto 16px; }
-    .wheel-pointer { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); width: 0; height: 0; border-left: 12px solid transparent; border-right: 12px solid transparent; border-top: 24px solid #111827; z-index: 5; }
+    .wheel-wrap { position: relative; width: 236px; height: 236px; margin: 14px auto 16px; }
+    .wheel-pointer { position: absolute; top: -11px; left: 50%; transform: translateX(-50%); width: 0; height: 0; border-left: 12px solid transparent; border-right: 12px solid transparent; border-top: 24px solid #111827; z-index: 5; }
     .wheel-disc {
       width: 100%; height: 100%; border-radius: 50%; border: 6px solid var(--green-dark);
       background: conic-gradient(
@@ -134,9 +149,9 @@
       transition: transform 3.2s cubic-bezier(0.17, 0.89, 0.24, 1);
       position: relative; box-shadow: 0 8px 22px rgba(0,0,0,0.16);
     }
-    .wheel-center { position: absolute; inset: 50%; transform: translate(-50%, -50%); width: 52px; height: 52px; border-radius: 50%; background: #fff; border: 3px solid var(--green); display: grid; place-items: center; font-weight: 900; color: var(--green-dark); z-index: 4; }
-    .slot-chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 10px; }
-    .slot-chip { background: var(--tile); border: 1px solid var(--border); border-radius: 999px; padding: 4px 10px; font-size: 11px; font-weight: 800; }
+    .wheel-center { position: absolute; inset: 50%; transform: translate(-50%, -50%); width: 54px; height: 54px; border-radius: 50%; background: #fff; border: 3px solid var(--green); display: grid; place-items: center; font-weight: 900; color: var(--green-dark); z-index: 4; }
+    .slot-chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 10px; }
+    .slot-chip { background: var(--tile); border: 1px solid var(--border); border-radius: 999px; padding: 5px 11px; font-size: 12px; font-weight: 800; color: var(--text); }
 
     .meter-track { width: 100%; height: 26px; background: #e5e7eb; border-radius: 999px; overflow: hidden; position: relative; margin: 12px 0; border: 1px solid #cbd5e1; }
     .meter-zone { position: absolute; top: 0; bottom: 0; left: 55%; width: 30%; background: rgba(16, 185, 129, 0.35); border-left: 2px dashed #059669; border-right: 2px dashed #059669; }
@@ -264,7 +279,7 @@
           <div class="grid-3">
             <div class="tile-btn" onclick="switchTab('tasks')"><div class="tile-icon">📋</div><div class="tile-text">টাস্ক</div></div>
             <div class="tile-btn" onclick="openSubView('micro')"><div class="tile-icon">💼</div><div class="tile-text">মাইক্রো জব</div></div>
-            <div class="tile-btn" onclick="openGameZone('spin')"><div class="tile-icon">🎮</div><div class="tile-text">গেম জোন</div></div>
+            <div class="tile-btn" onclick="openGameZone('list')"><div class="tile-icon">🎮</div><div class="tile-text">গেম জোন</div></div>
 
             <div class="tile-btn" onclick="openGeneralByCat('typing')"><div class="tile-icon">⌨️</div><div class="tile-text">টাইপিং জব</div></div>
             <div class="tile-btn" onclick="openGameZone('quiz')"><div class="tile-icon">🧩</div><div class="tile-text">কুইজ জব</div></div>
@@ -321,23 +336,52 @@
           <button class="pill-btn" onclick="switchTab('home')">← হোম</button>
         </div>
 
-        <div class="game-tabs">
-          <button type="button" class="game-tab active" data-g="spin" onclick="selectGame('spin')">🎡 Lucky Spin</button>
-          <button type="button" class="game-tab" data-g="bomb" onclick="selectGame('bomb')">💣 Bomb Pass</button>
-          <button type="button" class="game-tab" data-g="quiz" onclick="selectGame('quiz')">🧮 Math Quiz</button>
+        <div class="game-stack">
+          <button type="button" class="game-card-btn" data-g="spin" onclick="selectGame('spin')">
+            <div class="game-card-left">
+              <div class="game-logo">🎡</div>
+              <div>
+                <div class="game-card-title">Lucky Spin</div>
+                <div class="game-card-sub">চাকা ঘুরিয়ে রিওয়ার্ড জিতুন</div>
+              </div>
+            </div>
+            <span class="game-play-pill">খেলুন →</span>
+          </button>
+
+          <button type="button" class="game-card-btn" data-g="bomb" onclick="selectGame('bomb')">
+            <div class="game-card-left">
+              <div class="game-logo">💣</div>
+              <div>
+                <div class="game-card-title">Bomb Pass</div>
+                <div class="game-card-sub">চার্জ ধরে রেখে নিরাপদে ছাড়ুন</div>
+              </div>
+            </div>
+            <span class="game-play-pill">খেলুন →</span>
+          </button>
+
+          <button type="button" class="game-card-btn" data-g="quiz" onclick="selectGame('quiz')">
+            <div class="game-card-left">
+              <div class="game-logo">🧮</div>
+              <div>
+                <div class="game-card-title">Math Quiz</div>
+                <div class="game-card-sub">সহজ অংক মিলিয়ে বোনাস নিন</div>
+              </div>
+            </div>
+            <span class="game-play-pill">খেলুন →</span>
+          </button>
         </div>
 
-        <div id="game-spin" class="game-box active">
+        <div id="game-spin" class="game-box">
           <div class="item-card" style="text-align:center;">
-            <div style="font-weight:900;font-size:16px;">লাকি স্পিন হুইল (০ নেই)</div>
-            <div style="font-size:12px;color:#6b7280;margin-top:2px;">৬টি স্লটের যেকোনো একটিতে বোনাস জিতুন</div>
+            <div style="font-weight:900;font-size:16px;">🎡 Lucky Spin</div>
+            <div style="font-size:12px;color:#6b7280;margin-top:2px;">চাকার রিওয়ার্ড পয়েন্টসমূহ</div>
             <div class="slot-chips">
-              <span class="slot-chip">৳0.20 (35%)</span>
-              <span class="slot-chip">৳0.25 (25%)</span>
-              <span class="slot-chip">৳0.50 (18%)</span>
-              <span class="slot-chip">৳1.00 (12%)</span>
-              <span class="slot-chip">৳2.00 (7%)</span>
-              <span class="slot-chip">৳3.00 (3%)</span>
+              <span class="slot-chip">৳0.20</span>
+              <span class="slot-chip">৳0.25</span>
+              <span class="slot-chip">৳0.50</span>
+              <span class="slot-chip">৳1.00</span>
+              <span class="slot-chip">৳2.00</span>
+              <span class="slot-chip">৳3.00</span>
             </div>
             <div class="wheel-wrap">
               <div class="wheel-pointer"></div>
@@ -564,7 +608,7 @@
     let displayedMainBal = null;
     const taskLookup = new Map();
 
-    // Spin slots (NO 0)
+    // Spin slots (NO 0, percentages hidden from UI)
     const SPIN_SLOTS = [
       { amount: 0.20, weight: 35, deg: 30 },
       { amount: 0.25, weight: 25, deg: 90 },
@@ -575,13 +619,11 @@
     ];
     let wheelAngle = 0;
 
-    // Bomb Pass state
     let bombTimer = null;
     let bombLevel = 0;
     let bombHolding = false;
     let bombBusy = false;
 
-    // Math Quiz state
     let currentQuiz = null;
     let quizBusy = false;
 
@@ -836,15 +878,21 @@
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
-    function openGameZone(game = "spin") {
+    function openGameZone(game = "list") {
       switchTab("games");
-      selectGame(game);
+      if (game === "list") {
+        document.querySelectorAll(".game-card-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".game-box").forEach(box => box.classList.remove("active"));
+      } else {
+        selectGame(game);
+      }
     }
 
     function selectGame(game) {
-      document.querySelectorAll(".game-tab").forEach(b => b.classList.toggle("active", b.dataset.g === game));
+      document.querySelectorAll(".game-card-btn").forEach(b => b.classList.toggle("active", b.dataset.g === game));
       document.querySelectorAll(".game-box").forEach(box => box.classList.toggle("active", box.id === "game-" + game));
       if (game === "quiz" && !currentQuiz) nextQuizQuestion();
+      document.getElementById("game-" + game)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
 
     function pickWeightedSlot() {
