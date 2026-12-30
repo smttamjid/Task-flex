@@ -40,6 +40,8 @@ export default {
       state.dailyTasks = Array.isArray(state.dailyTasks) ? state.dailyTasks : [];
       state.messages = Array.isArray(state.messages) ? state.messages : [];
       state.settings = state.settings && typeof state.settings === "object" ? state.settings : {};
+      if (typeof state.settings.referBonus !== "number") state.settings.referBonus = 3;
+      if (typeof state.settings.withdrawCommissionPct !== "number") state.settings.withdrawCommissionPct = 5;
       return state;
     };
 
@@ -54,9 +56,9 @@ export default {
         base.name ||
         `User ${id}`;
       const referralsCount =
-        typeof u.referralsCount === "number" ? u.referralsCount
-        : Array.isArray(u.referrals) ? u.referrals.length
-        : typeof base.referralsCount === "number" ? base.referralsCount
+        typeof base.referralsCount === "number" ? base.referralsCount
+        : Array.isArray(base.referrals) ? base.referrals.length
+        : typeof u.referralsCount === "number" ? u.referralsCount
         : 0;
 
       const hasServerBalance = typeof base.balance === "number" && !Number.isNaN(base.balance);
@@ -70,7 +72,9 @@ export default {
       const mergedBalances = {
         ...baseBalances,
         main: balance,
-        totalIncome: roundMoney(baseBalances.totalIncome ?? incomingBalances.totalIncome ?? 0)
+        refer: roundMoney(baseBalances.refer ?? incomingBalances.refer ?? 0),
+        totalIncome: roundMoney(baseBalances.totalIncome ?? incomingBalances.totalIncome ?? 0),
+        totalWithdraw: roundMoney(baseBalances.totalWithdraw ?? incomingBalances.totalWithdraw ?? 0)
       };
 
       return {
@@ -79,6 +83,9 @@ export default {
         id,
         name,
         username: u.username ?? base.username ?? "",
+        referredBy: String(base.referredBy || u.referredBy || "").trim(),
+        referBonusClaimed: Boolean(base.referBonusClaimed ?? false),
+        referMembers: Array.isArray(base.referMembers) ? base.referMembers : [],
         balance,
         balances: mergedBalances,
         banned: Boolean(base.banned ?? u.banned ?? false),
@@ -86,6 +93,54 @@ export default {
         referralsCount,
         inbox: Array.isArray(base.inbox) ? base.inbox : (Array.isArray(u.inbox) ? u.inbox : [])
       };
+    };
+
+    const applyReferralRegister = (state, uid, referredByRaw, userMeta = {}) => {
+      const refBy = String(referredByRaw || "").trim();
+      if (!refBy || refBy === uid) return { credited: false };
+
+      let userIdx = state.users.findIndex((u) => String(u.id) === uid);
+      let user = userIdx >= 0
+        ? normalizeUser(state.users[userIdx], userMeta)
+        : normalizeUser(null, { id: uid, ...userMeta }, { allowIncomingBalance: false });
+
+      if (user.referredBy || user.referBonusClaimed) {
+        if (userIdx >= 0) state.users[userIdx] = user;
+        return { credited: false };
+      }
+
+      let refIdx = state.users.findIndex((u) => String(u.id) === refBy);
+      let referrer = refIdx >= 0
+        ? normalizeUser(state.users[refIdx], { id: refBy })
+        : normalizeUser(null, { id: refBy, name: `User ${refBy}` });
+
+      const bonus = roundMoney(state.settings?.referBonus ?? 3);
+      referrer.balance = roundMoney(Number(referrer.balance || 0) + bonus);
+      referrer.balances = {
+        ...(referrer.balances || {}),
+        main: referrer.balance,
+        refer: roundMoney(Number(referrer.balances?.refer ?? 0) + bonus),
+        totalIncome: roundMoney(Number(referrer.balances?.totalIncome ?? 0) + bonus)
+      };
+      referrer.referralsCount = Number(referrer.referralsCount || 0) + 1;
+      referrer.referMembers = [
+        { id: uid, name: user.name, username: user.username || "", bonus, joinedAt: new Date().toISOString() },
+        ...(referrer.referMembers || []).filter((m) => String(m.id) !== uid)
+      ].slice(0, 100);
+      referrer.updatedAt = Date.now();
+
+      user.referredBy = refBy;
+      user.referBonusClaimed = true;
+      user.updatedAt = Date.now();
+
+      if (refIdx >= 0) state.users[refIdx] = referrer;
+      else state.users.push(referrer);
+
+      userIdx = state.users.findIndex((u) => String(u.id) === uid);
+      if (userIdx >= 0) state.users[userIdx] = user;
+      else state.users.push(user);
+
+      return { credited: true, bonus, referrerId: refBy };
     };
 
     if (!env.TASKFLEX_KV && url.pathname.startsWith("/api/") && url.pathname !== "/api/verify-join") {
@@ -110,6 +165,101 @@ export default {
       }
       if (!isAdmin()) return deny();
       return jsonResponse(state);
+    }
+
+    if (url.pathname === "/api/refer/register" && request.method === "POST") {
+      try {
+        const body = await request.json();
+        const uid = String(body.userId || "").trim();
+        const referredBy = String(body.referredBy || "").trim();
+        if (!uid) return jsonResponse({ ok: false, error: "userId required" }, 400);
+
+        const state = await getState();
+        const result = applyReferralRegister(state, uid, referredBy, {
+          name: body.name,
+          username: body.username,
+          avatarText: body.avatarText
+        });
+        await saveState(state);
+        return jsonResponse({ ok: true, ...result });
+      } catch (err) {
+        return jsonResponse({ ok: false, error: "Refer register failed", detail: String(err?.message || err) }, 400);
+      }
+    }
+
+    if (url.pathname === "/api/withdraw" && request.method === "POST") {
+      try {
+        const body = await request.json();
+        const uid = String(body.userId || "").trim();
+        const amount = roundMoney(body.amount);
+        const method = String(body.method || "bKash").trim();
+        const account = String(body.account || "").trim();
+
+        if (!uid || amount <= 0 || !account) {
+          return jsonResponse({ ok: false, error: "Invalid withdraw payload" }, 400);
+        }
+
+        const state = await getState();
+        const idx = state.users.findIndex((u) => String(u.id) === uid);
+        if (idx < 0) return jsonResponse({ ok: false, error: "User not found" }, 404);
+
+        const user = normalizeUser(state.users[idx], { id: uid });
+        if (user.banned) return jsonResponse({ ok: false, error: "Account banned" }, 403);
+        if (Number(user.balance || 0) < amount) {
+          return jsonResponse({ ok: false, error: "Insufficient balance" }, 400);
+        }
+
+        const nextUserBal = roundMoney(Number(user.balance) - amount);
+        user.balance = nextUserBal;
+        user.balances = {
+          ...(user.balances || {}),
+          main: nextUserBal,
+          totalWithdraw: roundMoney(Number(user.balances?.totalWithdraw ?? 0) + amount)
+        };
+        user.updatedAt = Date.now();
+        state.users[idx] = user;
+
+        const pct = Number(state.settings?.withdrawCommissionPct ?? 5);
+        const commission = roundMoney((amount * (Number.isFinite(pct) ? pct : 5)) / 100);
+        let commissionCredited = 0;
+
+        if (user.referredBy && commission > 0) {
+          const refIdx = state.users.findIndex((u) => String(u.id) === String(user.referredBy));
+          if (refIdx >= 0) {
+            const refUser = normalizeUser(state.users[refIdx], { id: user.referredBy });
+            const nextRefBal = roundMoney(Number(refUser.balance || 0) + commission);
+            refUser.balance = nextRefBal;
+            refUser.balances = {
+              ...(refUser.balances || {}),
+              main: nextRefBal,
+              refer: roundMoney(Number(refUser.balances?.refer ?? 0) + commission),
+              totalIncome: roundMoney(Number(refUser.balances?.totalIncome ?? 0) + commission)
+            };
+            refUser.updatedAt = Date.now();
+            state.users[refIdx] = refUser;
+            commissionCredited = commission;
+          }
+        }
+
+        const record = {
+          id: "wd_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+          userId: uid,
+          userName: user.name,
+          method,
+          account,
+          amount,
+          referredBy: user.referredBy || null,
+          commission: commissionCredited,
+          status: "pending",
+          createdAt: new Date().toISOString()
+        };
+        state.withdrawals.unshift(record);
+
+        await saveState(state);
+        return jsonResponse({ ok: true, balance: nextUserBal, commission: commissionCredited, withdrawal: record });
+      } catch (err) {
+        return jsonResponse({ ok: false, error: "Withdraw failed", detail: String(err?.message || err) }, 400);
+      }
     }
 
     if (url.pathname === "/api/spin" && request.method === "GET") {
@@ -184,6 +334,10 @@ export default {
             current.users[idx] = normalizeUser(current.users[idx], safeIncomingUser);
           } else {
             current.users.push(normalizeUser(null, { ...safeIncomingUser, balance: 0 }, { allowIncomingBalance: true }));
+          }
+
+          if (safeIncomingUser.referredBy) {
+            applyReferralRegister(current, uid, safeIncomingUser.referredBy, safeIncomingUser);
           }
         }
 
