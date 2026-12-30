@@ -112,7 +112,6 @@
     .reward-chip { background: var(--green-soft); color: var(--green-dark); font-size: 12px; font-weight: 800; padding: 4px 10px; border-radius: 999px; }
     .act-btn { width: 100%; border: none; border-radius: 10px; padding: 10px; background: var(--green); color: #fff; font-size: 13px; font-weight: 800; cursor: pointer; margin-top: 8px; }
 
-    /* Vertical Game Zone List & Stage */
     .game-stack { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
     .game-stack.hidden { display: none; }
     .game-card-btn {
@@ -134,7 +133,7 @@
     .game-box { display: none; }
     .game-box.active { display: block; }
 
-    .wheel-wrap { position: relative; width: 264px; height: 264px; margin: 14px auto 16px; }
+    .wheel-wrap { position: relative; width: 268px; height: 268px; margin: 14px auto 16px; }
     .wheel-pointer { position: absolute; top: -11px; left: 50%; transform: translateX(-50%); width: 0; height: 0; border-left: 12px solid transparent; border-right: 12px solid transparent; border-top: 24px solid #111827; z-index: 6; }
     .wheel-disc {
       width: 100%; height: 100%; border-radius: 50%; border: 6px solid var(--green-dark);
@@ -151,9 +150,8 @@
     }
     .wheel-label {
       position: absolute; left: 50%; top: 50%;
-      transform-origin: 0 0;
       color: #ffffff; font-size: 13px; font-weight: 900;
-      text-shadow: 0 1px 3px rgba(0,0,0,0.65);
+      text-shadow: 0 1px 3px rgba(0,0,0,0.75);
       pointer-events: none; white-space: nowrap;
     }
     .wheel-center { position: absolute; inset: 50%; transform: translate(-50%, -50%); width: 54px; height: 54px; border-radius: 50%; background: #fff; border: 3px solid var(--green); display: grid; place-items: center; font-weight: 900; color: var(--green-dark); z-index: 5; }
@@ -570,14 +568,14 @@
     let activeGame = null;
     const taskLookup = new Map();
 
-    // Spin slots (NO 0, percentages hidden from UI, labels inside wheel slices)
+    // Exact 60-deg slices starting from top (0deg = 12 o'clock)
     const SPIN_SLOTS = [
-      { amount: 0.20, weight: 35, deg: 30 },
-      { amount: 0.25, weight: 25, deg: 90 },
-      { amount: 0.50, weight: 18, deg: 150 },
-      { amount: 1.00, weight: 12, deg: 210 },
-      { amount: 2.00, weight: 7,  deg: 270 },
-      { amount: 3.00, weight: 3,  deg: 330 }
+      { amount: 0.20, weight: 35, startDeg: 0,   centerDeg: 30 },
+      { amount: 0.25, weight: 25, startDeg: 60,  centerDeg: 90 },
+      { amount: 0.50, weight: 18, startDeg: 120, centerDeg: 150 },
+      { amount: 1.00, weight: 12, startDeg: 180, centerDeg: 210 },
+      { amount: 2.00, weight: 7,  startDeg: 240, centerDeg: 270 },
+      { amount: 3.00, weight: 3,  startDeg: 300, centerDeg: 330 }
     ];
     let wheelAngle = 0;
 
@@ -591,12 +589,15 @@
       const disc = document.getElementById("wheelDisc");
       if (!disc) return;
       disc.querySelectorAll(".wheel-label").forEach(el => el.remove());
-      SPIN_SLOTS.forEach((slot, i) => {
-        const angle = i * 60 + 30 - 90;
+      SPIN_SLOTS.forEach((slot) => {
+        const rad = ((slot.centerDeg - 90) * Math.PI) / 180;
+        const r = 82;
+        const x = Math.cos(rad) * r;
+        const y = Math.sin(rad) * r;
         const lbl = document.createElement("div");
         lbl.className = "wheel-label";
         lbl.textContent = `৳${slot.amount.toFixed(2)}`;
-        lbl.style.transform = `rotate(${angle}deg) translate(72px, -50%) rotate(${-angle}deg)`;
+        lbl.style.transform = `translate(calc(-50% + ${x.toFixed(1)}px), calc(-50% + ${y.toFixed(1)}px)) rotate(${slot.centerDeg}deg)`;
         disc.appendChild(lbl);
       });
     }
@@ -884,11 +885,8 @@
     }
 
     function handleGameZoneBack() {
-      if (activeGame) {
-        openGameZone("list");
-      } else {
-        switchTab("home");
-      }
+      if (activeGame) openGameZone("list");
+      else switchTab("home");
     }
 
     function pickWeightedSlot() {
@@ -932,19 +930,20 @@
         });
         const data = await res.json();
         if (res.ok && data?.ok) {
-          const serverBal = Number(data.balance ?? (oldBal + delta));
+          const appliedDelta = Number(data.reward ?? delta);
+          const serverBal = Number(data.balance ?? (oldBal + appliedDelta));
           db.balances.main = serverBal;
           db.user.balance = serverBal;
           if (data.user?.balances) {
             db.balances = { ...db.balances, ...data.user.balances, main: serverBal };
           } else {
-            db.balances.totalIncome = Number((Number(db.balances.totalIncome || 0) + delta).toFixed(2));
+            db.balances.totalIncome = Number((Number(db.balances.totalIncome || 0) + appliedDelta).toFixed(2));
           }
           saveStore(db, false);
           displayedMainBal = serverBal;
           render();
-          animateBalanceGain(oldBal, serverBal, delta);
-          toast(`${label}: +৳${delta.toFixed(2)} সেভ হয়েছে!`);
+          animateBalanceGain(oldBal, serverBal, appliedDelta);
+          toast(`${label}: +৳${appliedDelta.toFixed(2)} সেভ হয়েছে!`);
           return;
         }
       } catch (_) {}
@@ -969,7 +968,7 @@
       if (resEl) resEl.textContent = "চাকা ঘুরছে...";
 
       const slot = pickWeightedSlot();
-      const targetMod = (360 - slot.deg) % 360;
+      const targetMod = (360 - slot.centerDeg) % 360;
       const currentMod = wheelAngle % 360;
       const extra = (targetMod - currentMod + 360) % 360;
       wheelAngle += 360 * 5 + extra;
