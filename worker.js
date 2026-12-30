@@ -1,3 +1,6 @@
+const ALLOWED_SPIN_REWARDS = new Set([0.2, 0.25, 0.5, 1, 2, 3]);
+const SPIN_COOLDOWN_MS = 2000;
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -21,6 +24,11 @@ export default {
     const deny = () => jsonResponse({ ok: false, error: "Unauthorized" }, 401);
     const saveState = (state) => env.TASKFLEX_KV.put("taskflex_state", JSON.stringify(state));
 
+    const roundMoney = (val) => {
+      const n = Number(val);
+      return Number.isFinite(n) ? Number(n.toFixed(2)) : 0;
+    };
+
     const getState = async () => {
       const raw = await env.TASKFLEX_KV.get("taskflex_state");
       let state = { users: [], withdrawals: [], dailyTasks: [], settings: {}, messages: [] };
@@ -35,7 +43,7 @@ export default {
       return state;
     };
 
-    const normalizeUser = (existing, incoming) => {
+    const normalizeUser = (existing, incoming, { allowIncomingBalance = false } = {}) => {
       const base = existing || {};
       const u = incoming || {};
       const id = String(u.id || base.id || "");
@@ -52,10 +60,18 @@ export default {
         : 0;
 
       const hasServerBalance = typeof base.balance === "number" && !Number.isNaN(base.balance);
-      const balance = hasServerBalance ? Number(base.balance) : Number(u.balance ?? 0);
+      const balance = hasServerBalance
+        ? roundMoney(base.balance)
+        : (allowIncomingBalance ? roundMoney(u.balance ?? 0) : 0);
 
       const baseBalances = base.balances && typeof base.balances === "object" ? base.balances : {};
       const incomingBalances = u.balances && typeof u.balances === "object" ? u.balances : {};
+
+      const mergedBalances = {
+        ...baseBalances,
+        main: balance,
+        totalIncome: roundMoney(baseBalances.totalIncome ?? incomingBalances.totalIncome ?? 0)
+      };
 
       return {
         ...base,
@@ -64,7 +80,7 @@ export default {
         name,
         username: u.username ?? base.username ?? "",
         balance,
-        balances: { ...incomingBalances, ...baseBalances, main: balance },
+        balances: mergedBalances,
         banned: Boolean(base.banned ?? u.banned ?? false),
         bannedAds: Boolean(base.bannedAds ?? u.bannedAds ?? false),
         referralsCount,
@@ -114,27 +130,33 @@ export default {
           return jsonResponse({ ok: false, error: "Account banned" }, 403);
         }
 
-        const cfg = Number(current.settings?.spinReward ?? 1);
-        const safeReward = Number.isFinite(cfg) && cfg > 0 && cfg <= 1000 ? Number(cfg.toFixed(2)) : 1;
+        const now = Date.now();
+        const lastSpinAt = Number(existing?.lastSpinAt || 0);
+        if (lastSpinAt && now - lastSpinAt < SPIN_COOLDOWN_MS) {
+          return jsonResponse({ ok: false, error: "Too many spin requests" }, 429);
+        }
+
+        const rawReward = Number(body.reward);
+        const safeReward = ALLOWED_SPIN_REWARDS.has(rawReward) ? roundMoney(rawReward) : 0.2;
 
         const user = normalizeUser(existing, {
           id: uid,
           name: body.name,
           username: body.username,
-          avatarText: body.avatarText,
-          balance: 0
+          avatarText: body.avatarText
         });
 
-        const nextBal = Number((Number(user.balance || 0) + safeReward).toFixed(2));
+        const nextBal = roundMoney(Number(user.balance || 0) + safeReward);
         const prevBalances = user.balances && typeof user.balances === "object" ? user.balances : {};
 
         user.balance = nextBal;
         user.balances = {
           ...prevBalances,
           main: nextBal,
-          totalIncome: Number((Number(prevBalances.totalIncome ?? 0) + safeReward).toFixed(2))
+          totalIncome: roundMoney(Number(prevBalances.totalIncome ?? 0) + safeReward)
         };
-        user.updatedAt = Date.now();
+        user.lastSpinAt = now;
+        user.updatedAt = now;
 
         if (idx >= 0) current.users[idx] = user;
         else current.users.push(user);
@@ -154,10 +176,14 @@ export default {
         if (incoming?.user && incoming.user.id) {
           const uid = String(incoming.user.id);
           const idx = current.users.findIndex((u) => String(u.id) === uid);
+          const safeIncomingUser = { ...incoming.user };
+          delete safeIncomingUser.balance;
+          delete safeIncomingUser.balances;
+
           if (idx >= 0) {
-            current.users[idx] = normalizeUser(current.users[idx], incoming.user);
+            current.users[idx] = normalizeUser(current.users[idx], safeIncomingUser);
           } else {
-            current.users.push(normalizeUser(null, { ...incoming.user, balance: 0 }));
+            current.users.push(normalizeUser(null, { ...safeIncomingUser, balance: 0 }, { allowIncomingBalance: true }));
           }
         }
 
@@ -208,13 +234,13 @@ export default {
           return jsonResponse({ ok: true, deleted: uid });
         }
 
-        const user = { ...current.users[idx], balance: Number(current.users[idx].balance ?? 0) };
+        const user = { ...current.users[idx], balance: roundMoney(current.users[idx].balance ?? 0) };
         if (action === "ban") user.banned = true;
         if (action === "unban") user.banned = false;
         if (action === "ban_ads") user.bannedAds = true;
         if (action === "unban_ads") user.bannedAds = false;
-        if (action === "adjust_balance" && Number.isFinite(amount)) user.balance = Number((user.balance + amount).toFixed(2));
-        if (action === "set_balance" && Number.isFinite(amount)) user.balance = Number(amount.toFixed(2));
+        if (action === "adjust_balance" && Number.isFinite(amount)) user.balance = roundMoney(user.balance + amount);
+        if (action === "set_balance" && Number.isFinite(amount)) user.balance = roundMoney(amount);
 
         const prevBalances = user.balances && typeof user.balances === "object" ? user.balances : {};
         user.balances = { ...prevBalances, main: user.balance };
