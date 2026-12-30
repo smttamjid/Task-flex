@@ -94,7 +94,6 @@
 
     .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
     .tile-btn { position: relative; background: var(--tile); border: 1px solid #edf2f6; border-radius: 15px; padding: 14px 6px 12px; text-align: center; cursor: pointer; }
-    .tile-btn.locked { opacity: 0.65; pointer-events: none; }
     .tile-icon { width: 44px; height: 44px; margin: 0 auto 7px; display: grid; place-items: center; font-size: 26px; }
     .tile-text { font-size: 12.5px; font-weight: 700; color: #1f2937; line-height: 1.25; }
 
@@ -107,29 +106,19 @@
     .view.active { display: block; }
     .sec-bar { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 11px 14px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
     .sec-title { font-size: 15px; font-weight: 800; display: flex; align-items: center; gap: 7px; }
-    .pill-btn { background: #f3f4f6; border: 1px solid #d1d5db; border-radius: 999px; padding: 5px 12px; font-size: 12px; font-weight: 700; cursor: pointer; }
+    .pill-btn { background: #f3f4f6; border: 1px solid #d1d5db; border-radius: 999px; padding: 5px 12px; font-size: 12px; font-weight: 700; cursor: pointer; color: var(--text); }
     .item-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 14px; margin-bottom: 10px; }
     .reward-chip { background: var(--green-soft); color: var(--green-dark); font-size: 12px; font-weight: 800; padding: 4px 10px; border-radius: 999px; }
     .act-btn { width: 100%; border: none; border-radius: 10px; padding: 10px; background: var(--green); color: #fff; font-size: 13px; font-weight: 800; cursor: pointer; margin-top: 8px; }
 
     .game-stack { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
     .game-stack.hidden { display: none; }
-    .game-card-btn {
-      width: 100%; background: var(--surface); border: 1.5px solid var(--border);
-      border-radius: 16px; padding: 13px 14px; display: flex; align-items: center;
-      justify-content: space-between; gap: 12px; cursor: pointer; text-align: left;
-    }
+    .game-card-btn { width: 100%; background: var(--surface); border: 1.5px solid var(--border); border-radius: 16px; padding: 13px 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; text-align: left; }
     .game-card-left { display: flex; align-items: center; gap: 12px; }
-    .game-logo {
-      width: 48px; height: 48px; border-radius: 14px; background: var(--tile);
-      border: 1px solid var(--border); display: grid; place-items: center; font-size: 26px; flex-shrink: 0;
-    }
+    .game-logo { width: 48px; height: 48px; border-radius: 14px; background: var(--tile); border: 1px solid var(--border); display: grid; place-items: center; font-size: 26px; flex-shrink: 0; }
     .game-card-title { font-size: 15px; font-weight: 900; color: var(--text); }
     .game-card-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
-    .game-play-pill {
-      background: var(--green); color: #fff; font-size: 12px; font-weight: 800;
-      padding: 6px 12px; border-radius: 999px; white-space: nowrap;
-    }
+    .game-play-pill { background: var(--green); color: #fff; font-size: 12px; font-weight: 800; padding: 6px 12px; border-radius: 999px; white-space: nowrap; }
     .game-box { display: none; }
     .game-box.active { display: block; }
 
@@ -137,23 +126,11 @@
     .wheel-pointer { position: absolute; top: -11px; left: 50%; transform: translateX(-50%); width: 0; height: 0; border-left: 12px solid transparent; border-right: 12px solid transparent; border-top: 24px solid #111827; z-index: 6; }
     .wheel-disc {
       width: 100%; height: 100%; border-radius: 50%; border: 6px solid var(--green-dark);
-      background: conic-gradient(
-        #10b981 0deg 60deg,
-        #3b82f6 60deg 120deg,
-        #f59e0b 120deg 180deg,
-        #8b5cf6 180deg 240deg,
-        #ec4899 240deg 300deg,
-        #ef4444 300deg 360deg
-      );
+      background: conic-gradient(#10b981 0deg 60deg, #3b82f6 60deg 120deg, #f59e0b 120deg 180deg, #8b5cf6 180deg 240deg, #ec4899 240deg 300deg, #ef4444 300deg 360deg);
       transition: transform 3.2s cubic-bezier(0.17, 0.89, 0.24, 1);
       position: relative; box-shadow: 0 8px 22px rgba(0,0,0,0.16);
     }
-    .wheel-label {
-      position: absolute; left: 50%; top: 50%;
-      color: #ffffff; font-size: 13px; font-weight: 900;
-      text-shadow: 0 1px 3px rgba(0,0,0,0.75);
-      pointer-events: none; white-space: nowrap;
-    }
+    .wheel-label { position: absolute; left: 50%; top: 50%; color: #ffffff; font-size: 13px; font-weight: 900; text-shadow: 0 1px 3px rgba(0,0,0,0.75); pointer-events: none; white-space: nowrap; }
     .wheel-center { position: absolute; inset: 50%; transform: translate(-50%, -50%); width: 54px; height: 54px; border-radius: 50%; background: #fff; border: 3px solid var(--green); display: grid; place-items: center; font-weight: 900; color: var(--green-dark); z-index: 5; }
 
     .quiz-q { font-size: 24px; font-weight: 900; text-align: center; padding: 14px; background: var(--tile); border-radius: 14px; margin: 10px 0; }
@@ -215,6 +192,23 @@
       <div style="display:flex;gap:8px;">
         <button class="pill-btn" style="flex:1;padding:10px;" onclick="closeModal()">বাতিল</button>
         <button class="copy-btn" style="flex:1;" onclick="submitAction()">সাবমিট করুন</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="withdrawModal" class="overlay">
+    <div class="modal-box">
+      <h3 style="margin-bottom:6px;">💸 Withdraw করুন</h3>
+      <select id="wdMethod">
+        <option value="bKash">bKash</option>
+        <option value="Nagad">Nagad</option>
+        <option value="Rocket">Rocket</option>
+      </select>
+      <input id="wdAccount" placeholder="নম্বর লিখুন (01XXXXXXXXX)" />
+      <input id="wdAmount" type="number" step="0.01" placeholder="টাকার পরিমাণ (যেমন: 100)" />
+      <div style="display:flex;gap:8px;">
+        <button class="pill-btn" style="flex:1;padding:10px;" onclick="closeWithdrawModal()">বাতিল</button>
+        <button class="copy-btn" style="flex:1;" onclick="submitWithdraw()">রিকোয়েস্ট পাঠান</button>
       </div>
     </div>
   </div>
@@ -319,7 +313,7 @@
         <div class="ref-card">
           <div style="font-weight:800;font-size:15px;">🔗 Referral System</div>
           <div class="ref-meta">
-            <span>Per Refer Bonus: <b id="homeRefBonus" style="color:var(--green);">৳15.00</b></span>
+            <span>Instant Bonus: <b id="homeRefBonus" style="color:var(--green);">৳3.00</b></span>
             <span>TG ID: <b id="homeTgId">5421918940</b></span>
           </div>
           <input id="homeRefInput" class="ref-link-box" readonly />
@@ -433,34 +427,34 @@
 
       <section id="view-team" class="view">
         <div class="item-card">
-          <div style="font-weight:800;font-size:15px;margin-bottom:8px;">👥 মাই টিম (৩ জেনারেশন রেফারেলে)</div>
-          <div style="font-size:12px;color:#6b7280;margin-bottom:6px;">আপনার রেফারাল লিংক • Gen 1 Bonus: <b id="teamGen1Txt" style="color:var(--green);">৳15.00</b></div>
+          <div style="font-weight:900;font-size:16px;margin-bottom:8px;">👥 মাই টিম</div>
+          <div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:800;color:#374151;margin-bottom:6px;">
+            <span>Instant Bonus: <b id="teamRefBonus" style="color:var(--green);">৳3.00</b></span>
+            <span>Withdraw Commission: <b id="teamCommPct" style="color:var(--green);">5%</b></span>
+          </div>
           <input id="teamRefInput" class="ref-link-box" readonly />
-          <button class="copy-btn" onclick="copyRefLink()">📋 Copy Refer Link</button>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <button class="copy-btn" onclick="copyRefLink()">📋 Copy Link</button>
+            <button class="pill-btn" style="font-weight:800;" onclick="shareRefTelegram()">📤 Share</button>
+          </div>
         </div>
 
         <div class="grid-2">
           <div class="stat-box"><div class="stat-lbl">মোট রেফার</div><div class="stat-val" id="tTotalRef">0 জন</div></div>
-          <div class="stat-box"><div class="stat-lbl">মোট রেফার বোনাস</div><div class="stat-val" id="tTotalBonus">৳0.00</div></div>
+          <div class="stat-box"><div class="stat-lbl">মোট রেফার আয়</div><div class="stat-val" id="tTotalBonus">৳0.00</div></div>
         </div>
 
         <div class="item-card">
-          <div style="font-weight:800;margin-bottom:8px;">জেনারেশন ভিত্তিক টিম ও বোনাস</div>
-          <div class="info-row"><span><b>Generation 1</b> • রেফার বোনাস: ৳15.00</span><span id="g1Stat">মোট: 0 | অ্যাক্টিভ: 0</span></div>
-          <div class="info-row"><span><b>Generation 2</b> • রেফার বোনাস: ৳10.00</span><span id="g2Stat">মোট: 0 | অ্যাক্টিভ: 0</span></div>
-          <div class="info-row"><span><b>Generation 3</b> • রেফার বোনাস: ৳5.00</span><span id="g3Stat">মোট: 0 | অ্যাক্টিভ: 0</span></div>
-        </div>
-
-        <div class="item-card">
-          <div style="font-weight:800;margin-bottom:6px;">রেফার করার নিয়মাবলি</div>
-          <p style="font-size:12px;color:#374151;line-height:1.5;">
-            • আপনার রেফার লিংকের মাধ্যমে নতুন ইউজার জয়েন করে কাজ শুরু করলে আপনি রেফার বোনাস পাবেন।<br/>
-            • ৩ জেনারেশনে নির্ধারিত বোনাস: Gen 1: ৳15.00, Gen 2: ৳10.00, Gen 3: ৳5.00।
+          <div style="font-weight:800;margin-bottom:6px;">ⓘ রেফার করার নিয়মাবলি</div>
+          <p style="font-size:12px;color:#374151;line-height:1.6;">
+            ১. আপনার রেফার লিংক বন্ধুদের মাঝে শেয়ার করুন।<br/>
+            ২. নতুন ইউজার জয়েন করলেই আপনি সাথে সাথে <b id="ruleRefBonus">৳3.00</b> বোনাস পাবেন।<br/>
+            ৩. আপনার রেফার করা মেম্বার যখন Withdraw করবে, তার উইথড্র থেকে আপনি <b id="ruleCommPct">5%</b> কমিশন পাবেন।
           </p>
         </div>
 
         <div class="item-card">
-          <div style="font-weight:800;margin-bottom:6px;">সরাসরি রেফারকৃত মেম্বার তালিকা</div>
+          <div style="font-weight:800;margin-bottom:6px;">রেফারকৃত মেম্বার তালিকা</div>
           <div id="refMemberList" style="font-size:12px;color:#6b7280;text-align:center;padding:10px 0;">আপনি এখনো কাউকে রেফার করেননি!</div>
         </div>
       </section>
@@ -512,7 +506,7 @@
           <div class="info-row"><span>User ID</span><b id="infoUserId">#6110</b></div>
           <div class="info-row"><span>Telegram ID</span><b id="infoTgId">5421918940</b></div>
           <div class="info-row"><span>মোট রেফার</span><b id="infoRefCount">0 জন</b></div>
-          <div class="info-row"><span>Referred By</span><b id="infoRefBy">5154141584</b></div>
+          <div class="info-row"><span>Referred By</span><b id="infoRefBy">-</b></div>
           <div class="info-row"><span>জয়েন তারিখ</span><b id="infoJoined">05 Dec 2026, 10:43 PM</b></div>
         </div>
 
@@ -563,12 +557,12 @@
     let isVerifyingJoin = false;
     let isSpinning = false;
     let userInbox = [];
+    let userReferMembers = [];
     let pendingSyncUntil = 0;
     let displayedMainBal = null;
     let activeGame = null;
     const taskLookup = new Map();
 
-    // Exact 60-deg slices starting from top (0deg = 12 o'clock)
     const SPIN_SLOTS = [
       { amount: 0.20, weight: 35, startDeg: 0,   centerDeg: 30 },
       { amount: 0.25, weight: 25, startDeg: 60,  centerDeg: 90 },
@@ -610,10 +604,10 @@
       const avatarText = fullName.split(" ").map(w => w[0]).join("").slice(0, 2).toUpperCase() || "TB";
 
       return {
-        user: { avatarText, name: fullName, username, tgId, userId: "#6110", referredBy: "5154141584", joinedDate: "05 Dec 2026, 10:43 PM", refLink: `https://t.me/taskflex_bd_bot/app?startapp=${tgId}`, channelVerified: false, active: true },
+        user: { avatarText, name: fullName, username, tgId, userId: "#6110", referredBy: "", joinedDate: "05 Dec 2026, 10:43 PM", refLink: `https://t.me/taskflex_bd_bot/app?startapp=${tgId}`, channelVerified: false, active: true },
         balances: { main: 0, refer: 0, deposit: 0, totalIncome: 0, totalWithdraw: 0, totalDeposit: 0, yesterdayIncome: 0, sevenDayIncome: 0, thirtyDayIncome: 0, job: 0, hold: 0 },
-        settings: { notice: "Task Flex-এ ছোট ছোট কাজ সম্পন্ন করে ইনকাম করুন এবং ১০০% নিশ্চিত পেমেন্ট নিন!", brandName: "Task Flex", gen1Bonus: 15, supportNumber: "@taskflex_support", channelUrl: "https://t.me/smartearnbd999", channelChatId: "@smartearnbd999", groupUrl: "https://t.me/earnify_official9", groupChatId: "@earnify_official9", joinChats: [] },
-        referrals: { gen1Count: 0, gen1Active: 0, gen2Count: 0, gen2Active: 0, gen3Count: 0, gen3Active: 0 },
+        settings: { notice: "Task Flex-এ ছোট ছোট কাজ সম্পন্ন করে ইনকাম করুন এবং ১০০% নিশ্চিত পেমেন্ট নিন!", brandName: "Task Flex", referBonus: 3, withdrawCommissionPct: 5, supportNumber: "@taskflex_support", channelUrl: "https://t.me/smartearnbd999", channelChatId: "@smartearnbd999", groupUrl: "https://t.me/earnify_official9", groupChatId: "@earnify_official9", joinChats: [] },
+        referrals: { count: 0 },
         dailyTasks: [], microJobs: [], socialTasks: [],
         generalTasks: [{ cat: "typing", title: "⌨️ Typing Job", reward: 5, desc: "নির্ধারিত লেখা টাইপ করে প্রুফ দিন।" }],
         submissions: [], withdrawals: []
@@ -653,7 +647,7 @@
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            user: { id: uid, tgId: uid, name: u.name || "TB Tamjid", username: u.username || "", avatarText: u.avatarText || "TB", balance: Number(b.main || 0), balances: { ...b }, active: u.active !== false, updatedAt: Date.now() }
+            user: { id: uid, tgId: uid, name: u.name || "TB Tamjid", username: u.username || "", avatarText: u.avatarText || "TB", referredBy: u.referredBy || "", balances: { ...b }, active: u.active !== false, updatedAt: Date.now() }
           })
         });
       } catch (_) {}
@@ -917,15 +911,7 @@
             reward: delta,
             name: u.name || "",
             username: u.username || "",
-            avatarText: u.avatarText || "TF",
-            user: {
-              id: uid,
-              tgId: uid,
-              name: u.name || "",
-              username: u.username || "",
-              avatarText: u.avatarText || "TF",
-              balances: db.balances
-            }
+            avatarText: u.avatarText || "TF"
           })
         });
         const data = await res.json();
@@ -1026,6 +1012,71 @@
     function openSubView(v) { switchTab(v); }
     function copyRefLink() { navigator.clipboard?.writeText(getStore().user.refLink || "").catch(() => {}); toast("রেফার লিংক কপি হয়েছে!"); }
 
+    function shareRefTelegram() {
+      const link = encodeURIComponent(getStore().user.refLink || "");
+      const text = encodeURIComponent("Task Flex-এ জয়েন করে কাজ ও স্পিন করে ইনকাম করুন!");
+      const url = `https://t.me/share/url?url=${link}&text=${text}`;
+      try {
+        if (tgWebApp?.openTelegramLink) return tgWebApp.openTelegramLink(url);
+      } catch (_) {}
+      window.open(url, "_blank", "noopener,noreferrer");
+    }
+
+    function openWithdrawModal() { document.getElementById("withdrawModal")?.classList.add("show"); }
+    function closeWithdrawModal() { document.getElementById("withdrawModal")?.classList.remove("show"); }
+
+    async function submitWithdraw() {
+      const method = document.getElementById("wdMethod")?.value || "bKash";
+      const account = (document.getElementById("wdAccount")?.value || "").trim();
+      const amount = Number(document.getElementById("wdAmount")?.value || 0);
+      if (!account || amount <= 0) return toast("সঠিক নম্বর ও পরিমাণ দিন!");
+
+      const db = getStore();
+      const uid = getActiveUserId(db);
+      try {
+        const res = await fetch(`${API_BASE}/api/withdraw`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ userId: uid, method, account, amount })
+        });
+        const data = await res.json();
+        if (!res.ok || !data?.ok) return toast(data?.error || "Withdraw ব্যর্থ হয়েছে!");
+        closeWithdrawModal();
+        document.getElementById("wdAccount").value = "";
+        document.getElementById("wdAmount").value = "";
+        toast("✅ Withdraw রিকোয়েস্ট জমা হয়েছে!");
+        await syncAppFromServer();
+      } catch (_) {
+        toast("নেটওয়ার্ক সমস্যা!");
+      }
+    }
+
+    async function registerStartAppRefer() {
+      const startParam = String(tgWebApp?.initDataUnsafe?.start_param || "").trim();
+      if (!startParam) return;
+      const db = getStore();
+      const uid = getActiveUserId(db);
+      if (!uid || startParam === uid || db.user.referredBy) return;
+      try {
+        const res = await fetch(`${API_BASE}/api/refer/register`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            userId: uid,
+            referredBy: startParam,
+            name: db.user.name,
+            username: db.user.username,
+            avatarText: db.user.avatarText
+          })
+        });
+        const data = await res.json();
+        if (data?.ok) {
+          db.user.referredBy = startParam;
+          saveStore(db, false);
+        }
+      } catch (_) {}
+    }
+
     function openTaskByKey(key) {
       const item = taskLookup.get(key);
       if (!item) return toast("টাস্ক লোড হচ্ছে...");
@@ -1064,7 +1115,6 @@
     }
 
     function openGiftCode() { if (prompt("গিফট কোড লিখুন:")) toast("কোড যাচাই করা হচ্ছে..."); }
-    function openWithdrawModal() { toast("উইথড্র রিকোয়েস্ট শীঘ্রই আপডেট হচ্ছে।"); }
     function openDepositModal() { toast("ডিপোজিট অপশন শীঘ্রই আপডেট হচ্ছে।"); }
 
     function renderTaskCards(container, items, prefix) {
@@ -1084,6 +1134,9 @@
       const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
       const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
 
+      const refBonus = Number(s.referBonus ?? 3);
+      const commPct = Number(s.withdrawCommissionPct ?? 5);
+
       setText("topAvatar", u.avatarText || "TB");
       setText("pAvatar", u.avatarText || "TB");
       setText("topName", u.name || "TB Tamjid");
@@ -1096,23 +1149,30 @@
 
       setText("noticeText", s.notice || "");
       setText("brandBadge", s.brandName || "Task Flex");
-      setText("homeRefBonus", `৳${Number(s.gen1Bonus || 0).toFixed(2)}`);
+      setText("homeRefBonus", `৳${refBonus.toFixed(2)}`);
+      setText("teamRefBonus", `৳${refBonus.toFixed(2)}`);
+      setText("ruleRefBonus", `৳${refBonus.toFixed(2)}`);
+      setText("teamCommPct", `${commPct}%`);
+      setText("ruleCommPct", `${commPct}%`);
       setText("homeTgId", u.tgId || "");
       setVal("homeRefInput", u.refLink || "");
       setVal("teamRefInput", u.refLink || "");
       setVal("profRefInput", u.refLink || "");
-      setText("teamGen1Txt", `৳${Number(s.gen1Bonus || 0).toFixed(2)}`);
 
       renderTaskCards(document.getElementById("dailyTaskList"), db.dailyTasks, "daily");
       renderTaskCards(document.getElementById("microJobList"), db.microJobs, "micro");
       renderTaskCards(document.getElementById("socialTaskList"), db.socialTasks, "social");
 
-      const r = db.referrals || {};
-      setText("tTotalRef", `${r.gen1Count || 0} জন`);
+      const refCount = Number(db.referrals?.count ?? 0);
+      setText("tTotalRef", `${refCount} জন`);
       setText("tTotalBonus", `৳${Number(b.refer || 0).toFixed(2)}`);
-      setText("g1Stat", `মোট: ${r.gen1Count || 0} | অ্যাক্টিভ: ${r.gen1Active || 0}`);
-      setText("g2Stat", `মোট: ${r.gen2Count || 0} | অ্যাক্টিভ: ${r.gen2Active || 0}`);
-      setText("g3Stat", `মোট: ${r.gen3Count || 0} | অ্যাক্টিভ: ${r.gen3Active || 0}`);
+
+      const memBox = document.getElementById("refMemberList");
+      if (memBox) {
+        memBox.innerHTML = userReferMembers.length
+          ? userReferMembers.map(m => `<div class="info-row"><span><b>${esc(m.name || m.id)}</b></span><span>+৳${Number(m.bonus || refBonus).toFixed(2)}</span></div>`).join("")
+          : "আপনি এখনো কাউকে রেফার করেননি!";
+      }
 
       setText("wMainBig", `৳${Number(b.main || 0).toFixed(2)}`);
       setText("wMain", `৳${Number(b.main || 0).toFixed(2)}`);
@@ -1130,10 +1190,10 @@
       setText("pHoldBal", `৳${Number(b.hold || 0).toFixed(2)}`);
       setText("pDepBal", `৳${Number(b.deposit || 0).toFixed(2)}`);
 
-      setText("infoUserId", u.userId || "");
+      setText("infoUserId", u.userId || "#6110");
       setText("infoTgId", u.tgId || "");
-      setText("infoRefCount", `${r.gen1Count || 0} জন`);
-      setText("infoRefBy", u.referredBy || "");
+      setText("infoRefCount", `${refCount} জন`);
+      setText("infoRefBy", u.referredBy || "-");
       setText("infoJoined", u.joinedDate || "");
     }
 
@@ -1147,6 +1207,7 @@
         const data = await res.json();
         if (data?.user) {
           userInbox = Array.isArray(data.user.inbox) ? data.user.inbox : [];
+          userReferMembers = Array.isArray(data.user.referMembers) ? data.user.referMembers : [];
           const serverBal = Number(data.user.balance ?? data.user.balances?.main ?? 0);
 
           current.balances = {
@@ -1155,7 +1216,8 @@
             main: serverBal
           };
           current.user.balance = serverBal;
-          current.referrals.gen1Count = Number(data.user.referralsCount ?? current.referrals.gen1Count ?? 0);
+          if (data.user.referredBy) current.user.referredBy = String(data.user.referredBy);
+          current.referrals.count = Number(data.user.referralsCount ?? userReferMembers.length ?? 0);
           saveStore(current, false);
           displayedMainBal = serverBal;
         }
@@ -1173,7 +1235,7 @@
     nextQuizQuestion();
     render();
     checkGateState();
-    syncAppFromServer();
+    registerStartAppRefer().then(() => syncAppFromServer());
     setInterval(syncAppFromServer, 12000);
   </script>
 </body>
