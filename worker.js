@@ -209,10 +209,12 @@ export default {
         const uid = String(userId);
         const user = state.users.find((u) => String(u.id) === uid) || null;
         const inbox = user ? (user.inbox || []) : [];
+        const myWithdrawals = state.withdrawals.filter((w) => String(w.userId) === uid).slice(0, 25);
         return jsonResponse({
           ok: true,
           user,
           inbox,
+          withdrawals: myWithdrawals,
           unreadCount: inbox.filter((m) => !m.read).length,
           settings: state.settings,
           dailyTasks: state.dailyTasks
@@ -467,6 +469,76 @@ export default {
     }
 
     if (url.pathname.startsWith("/api/admin/") && !isAdmin()) return deny();
+
+    if (url.pathname === "/api/admin/withdraw-action" && request.method === "POST") {
+      try {
+        const body = await request.json();
+        const withdrawId = String(body.id || "").trim();
+        const decision = String(body.decision || "").trim(); // "approve" | "reject"
+        const note = String(body.note || "").trim();
+
+        if (!withdrawId || !["approve", "reject"].includes(decision)) {
+          return jsonResponse({ ok: false, error: "Invalid withdraw action" }, 400);
+        }
+
+        const state = await getState();
+        const wIdx = state.withdrawals.findIndex((w) => String(w.id) === withdrawId);
+        if (wIdx < 0) return jsonResponse({ ok: false, error: "Withdrawal not found" }, 404);
+
+        const wd = state.withdrawals[wIdx];
+        if (wd.status !== "pending") {
+          return jsonResponse({ ok: false, error: `Already ${wd.status}` }, 400);
+        }
+
+        const uIdx = state.users.findIndex((u) => String(u.id) === String(wd.userId));
+        const msg = {
+          id: "msg_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+          title: decision === "approve" ? "✅ Withdraw Approved" : "❌ Withdraw Rejected",
+          text: decision === "approve"
+            ? `আপনার ৳${wd.amount} (${wd.method} - ${wd.account}) উইথড্র অনুমোদিত হয়েছে।`
+            : `আপনার ৳${wd.amount} উইথড্র বাতিল হয়েছে এবং ব্যালেন্স ফেরত দেওয়া হয়েছে।${note ? " কারণ: " + note : ""}`,
+          type: decision === "approve" ? "success" : "warning",
+          read: false,
+          createdAt: new Date().toISOString()
+        };
+
+        if (decision === "approve") {
+          wd.status = "approved";
+          wd.updatedAt = new Date().toISOString();
+          if (uIdx >= 0) {
+            const u = normalizeUser(state.users[uIdx], { id: wd.userId });
+            u.inbox = [msg, ...(u.inbox || [])];
+            state.users[uIdx] = u;
+          }
+        } else {
+          wd.status = "rejected";
+          wd.rejectNote = note;
+          wd.updatedAt = new Date().toISOString();
+          if (uIdx >= 0) {
+            const u = normalizeUser(state.users[uIdx], { id: wd.userId });
+            const refund = roundMoney(Number(wd.totalDeduct ?? (Number(wd.amount || 0) + Number(wd.fee || 0))));
+            u.balance = roundMoney(Number(u.balance || 0) + refund);
+            u.balances = {
+              ...(u.balances || {}),
+              main: u.balance,
+              totalWithdraw: Math.max(0, roundMoney(Number(u.balances?.totalWithdraw ?? 0) - Number(wd.amount || 0)))
+            };
+            const tierKey = String(wd.amount);
+            const counts = { ...(u.withdrawTierCounts || {}) };
+            if (counts[tierKey]) counts[tierKey] = Math.max(0, Number(counts[tierKey]) - 1);
+            u.withdrawTierCounts = counts;
+            u.inbox = [msg, ...(u.inbox || [])];
+            state.users[uIdx] = u;
+          }
+        }
+
+        state.withdrawals[wIdx] = wd;
+        await saveState(state);
+        return jsonResponse({ ok: true, withdrawal: wd });
+      } catch (err) {
+        return jsonResponse({ ok: false, error: "Withdraw action failed", detail: String(err?.message || err) }, 400);
+      }
+    }
 
     if (url.pathname === "/api/admin/sync" && request.method === "POST") {
       try {
