@@ -373,7 +373,10 @@ export default {
           return jsonResponse({ ok: false, error: "এই কোডটি আপনি ইতিমধ্যে ক্লেইম করেছেন!" }, 400);
         }
 
-        const existingCode = state.giftCodes[code] || { maxClaims: 10, claimedBy: [], reward: 5 };
+        const existingCode = state.giftCodes[code];
+        if (!existingCode) {
+          return jsonResponse({ ok: false, error: "ভুল গিফট কোড!" }, 400);
+        }
         if (existingCode.claimedBy.length >= (existingCode.maxClaims || 10)) {
           return jsonResponse({ ok: false, error: "এই গিফট কোডের লিমিট শেষ হয়ে গেছে!" }, 400);
         }
@@ -633,10 +636,6 @@ export default {
           }
         }
 
-        if (incoming?.withdrawal) {
-          current.withdrawals.unshift(incoming.withdrawal);
-        }
-
         await saveState(current);
         return jsonResponse({ ok: true });
       } catch (err) {
@@ -726,6 +725,15 @@ export default {
         }
         if (Array.isArray(parsed.dailyTasks)) merged.dailyTasks = parsed.dailyTasks;
         if (Array.isArray(parsed.withdrawals)) merged.withdrawals = parsed.withdrawals;
+        const addCode = String(parsed.giftCodeAdd?.code || "").trim().toUpperCase();
+        if (addCode) {
+          merged.giftCodes[addCode] = {
+            reward: roundMoney(parsed.giftCodeAdd.reward),
+            maxClaims: Number(parsed.giftCodeAdd.maxClaims) || 1,
+            claimedBy: merged.giftCodes[addCode]?.claimedBy || []
+          };
+        }
+        if (parsed.giftCodeDelete) delete merged.giftCodes[String(parsed.giftCodeDelete)];
         await saveState(merged);
         return jsonResponse({ ok: true });
       } catch (_) {
