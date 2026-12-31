@@ -1,236 +1,883 @@
-<!DOCTYPE html>
+const ALLOWED_SPIN_REWARDS = new Set([0.2, 0.25, 0.5, 1, 2, 3]);
+const SPIN_COOLDOWN_MS = 2000;
+
+const REQUIRED_VALID_REFERRALS = 7;
+const VALID_REF_TASK_THRESHOLD = 5;
+const ALLOWED_METHODS = new Set(["bKash", "Nagad", "Mobile Recharge"]);
+
+const WITHDRAW_TIERS = {
+  30:   { fee: 5,  maxCount: 3 },
+  50:   { fee: 5,  maxCount: 3 },
+  100:  { fee: 5,  maxCount: 5 },
+  150:  { fee: 10, maxCount: null },
+  200:  { fee: 10, maxCount: null },
+  250:  { fee: 15, maxCount: null },
+  300:  { fee: 15, maxCount: null },
+  400:  { fee: 20, maxCount: null },
+  500:  { fee: 25, maxCount: null },
+  700:  { fee: 35, maxCount: null },
+  800:  { fee: 40, maxCount: null },
+  1000: { fee: 50, maxCount: null }
+};
+
+/*
+ * ADMIN PAGE LOADER (redirect-loop fix)
+ *
+ * Cloudflare static assets redirect "/admin.html" -> "/admin" (html_handling).
+ * The old code fetched "/admin.html" from ASSETS and returned that redirect
+ * straight to the browser, so /admin kept redirecting to /admin forever
+ * (ERR_TOO_MANY_REDIRECTS).
+ *
+ * This loader asks the asset service itself, follows any redirect INSIDE the
+ * worker (never sending it to the browser), and only returns a real 200 page.
+ * It works with every html_handling mode.
+ */
+async function loadAdminAsset(request, url, env) {
+  if (!env.ASSETS) return null;
+  if (request.method !== "GET" && request.method !== "HEAD") return null;
+
+  const candidates = ["/admin", "/admin.html"];
+  for (const path of candidates) {
+    let target = new URL(path, url.origin);
+    const seen = new Set();
+
+    for (let hop = 0; hop < 4; hop++) {
+      if (seen.has(target.pathname)) break;
+      seen.add(target.pathname);
+
+      const res = await env.ASSETS.fetch(new Request(target.toString(), { method: "GET" }));
+
+      if (res.status >= 300 && res.status < 400) {
+        const loc = res.headers.get("Location");
+        if (!loc) break;
+        target = new URL(loc, target);
+        continue;
+      }
+
+      if (res.status === 200) {
+        const headers = new Headers(res.headers);
+        headers.set("Cache-Control", "no-store");
+        return new Response(res.body, { status: 200, headers });
+      }
+
+      break;
+    }
+  }
+  return null;
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const corsHeaders = {
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type, x-admin-key"
+    };
+
+    if (request.method === "OPTIONS") {
+      return new Response(null, { headers: corsHeaders });
+    }
+
+    const jsonResponse = (data, status = 200) =>
+      new Response(JSON.stringify(data), {
+        status,
+        headers: { ...corsHeaders, "Content-Type": "application/json" }
+      });
+
+    const isAdmin = () => !env.ADMIN_KEY || request.headers.get("x-admin-key") === env.ADMIN_KEY;
+    const deny = () => jsonResponse({ ok: false, error: "Unauthorized" }, 401);
+    const saveState = (state) => env.TASKFLEX_KV.put("taskflex_state", JSON.stringify(state));
+
+    const roundMoney = (val) => {
+      const n = Number(val);
+      return Number.isFinite(n) ? Number(n.toFixed(2)) : 0;
+    };
+
+    const getState = async () => {
+      const raw = await env.TASKFLEX_KV.get("taskflex_state");
+      let state = { users: [], withdrawals: [], dailyTasks: [], settings: {}, messages: [], giftCodes: {} };
+      if (raw) {
+        try { state = { ...state, ...JSON.parse(raw) }; } catch (_) {}
+      }
+      state.users = Array.isArray(state.users) ? state.users : [];
+      state.withdrawals = Array.isArray(state.withdrawals) ? state.withdrawals : [];
+      state.dailyTasks = Array.isArray(state.dailyTasks) ? state.dailyTasks : [];
+      state.messages = Array.isArray(state.messages) ? state.messages : [];
+      state.giftCodes = state.giftCodes && typeof state.giftCodes === "object" ? state.giftCodes : {};
+      state.settings = state.settings && typeof state.settings === "object" ? state.settings : {};
+      if (typeof state.settings.referBonus !== "number") state.settings.referBonus = 3;
+      if (typeof state.settings.withdrawCommissionPct !== "number") state.settings.withdrawCommissionPct = 5;
+      if (typeof state.settings.requiredValidReferrals !== "number") state.settings.requiredValidReferrals = REQUIRED_VALID_REFERRALS;
+      if (typeof state.settings.validRefTaskThreshold !== "number") state.settings.validRefTaskThreshold = VALID_REF_TASK_THRESHOLD;
+      return state;
+    };
+
+    const normalizeUser = (existing, incoming, { allowIncomingBalance = false } = {}) => {
+      const base = existing || {};
+      const u = incoming || {};
+      const id = String(u.id || base.id || "");
+      const name =
+        u.name ||
+        [u.first_name, u.last_name].filter(Boolean).join(" ") ||
+        u.username ||
+        base.name ||
+        `User ${id}`;
+
+      const referMembers = Array.isArray(base.referMembers) ? base.referMembers : [];
+      const referralsCount = referMembers.length || Number(base.referralsCount ?? u.referralsCount ?? 0);
+      const validReferralsCount =
+        referMembers.filter((m) => Number(m.completedTasks || 0) >= VALID_REF_TASK_THRESHOLD).length ||
+        Number(base.validReferralsCount ?? 0);
+
+      const hasServerBalance = typeof base.balance === "number" && !Number.isNaN(base.balance);
+      const balance = hasServerBalance
+        ? roundMoney(base.balance)
+        : (allowIncomingBalance ? roundMoney(u.balance ?? 0) : 0);
+
+      const baseBalances = base.balances && typeof base.balances === "object" ? base.balances : {};
+      const incomingBalances = u.balances && typeof u.balances === "object" ? u.balances : {};
+
+      const mergedBalances = {
+        ...baseBalances,
+        main: balance,
+        refer: roundMoney(baseBalances.refer ?? incomingBalances.refer ?? 0),
+        totalIncome: roundMoney(baseBalances.totalIncome ?? incomingBalances.totalIncome ?? 0),
+        totalWithdraw: roundMoney(baseBalances.totalWithdraw ?? incomingBalances.totalWithdraw ?? 0)
+      };
+
+      return {
+        ...base,
+        ...u,
+        id,
+        name,
+        username: u.username ?? base.username ?? "",
+        referredBy: String(base.referredBy || u.referredBy || "").trim(),
+        referBonusClaimed: Boolean(base.referBonusClaimed ?? false),
+        referMembers,
+        completedTasksCount: Number(base.completedTasksCount ?? 0),
+        withdrawTierCounts: base.withdrawTierCounts && typeof base.withdrawTierCounts === "object" ? base.withdrawTierCounts : {},
+        claimedGiftCodes: Array.isArray(base.claimedGiftCodes) ? base.claimedGiftCodes : [],
+        balance,
+        balances: mergedBalances,
+        banned: Boolean(base.banned ?? u.banned ?? false),
+        bannedAds: Boolean(base.bannedAds ?? u.bannedAds ?? false),
+        referralsCount,
+        validReferralsCount,
+        inbox: Array.isArray(base.inbox) ? base.inbox : (Array.isArray(u.inbox) ? u.inbox : [])
+      };
+    };
+
+    const syncReferrerValidCount = (state, referrerId, childId, childTasksCount) => {
+      if (!referrerId) return;
+      const refIdx = state.users.findIndex((u) => String(u.id) === String(referrerId));
+      if (refIdx < 0) return;
+      const refUser = normalizeUser(state.users[refIdx], { id: referrerId });
+      const threshold = Number(state.settings?.validRefTaskThreshold ?? VALID_REF_TASK_THRESHOLD);
+
+      refUser.referMembers = (refUser.referMembers || []).map((m) => {
+        if (String(m.id) !== String(childId)) return m;
+        const tasks = Math.max(Number(m.completedTasks || 0), Number(childTasksCount || 0));
+        return { ...m, completedTasks: tasks, valid: tasks >= threshold };
+      });
+      refUser.validReferralsCount = refUser.referMembers.filter((m) => Number(m.completedTasks || 0) >= threshold).length;
+      refUser.referralsCount = Math.max(refUser.referMembers.length, Number(refUser.referralsCount || 0));
+      state.users[refIdx] = refUser;
+    };
+
+    const applyReferralRegister = (state, uid, referredByRaw, userMeta = {}) => {
+      const refBy = String(referredByRaw || "").trim();
+      if (!refBy || refBy === uid) return { credited: false };
+
+      let userIdx = state.users.findIndex((u) => String(u.id) === uid);
+      let user = userIdx >= 0
+        ? normalizeUser(state.users[userIdx], userMeta)
+        : normalizeUser(null, { id: uid, ...userMeta }, { allowIncomingBalance: false });
+
+      if (user.referredBy || user.referBonusClaimed) {
+        if (userIdx >= 0) state.users[userIdx] = user;
+        return { credited: false };
+      }
+
+      let refIdx = state.users.findIndex((u) => String(u.id) === refBy);
+      let referrer = refIdx >= 0
+        ? normalizeUser(state.users[refIdx], { id: refBy })
+        : normalizeUser(null, { id: refBy, name: `User ${refBy}` });
+
+      const bonus = roundMoney(state.settings?.referBonus ?? 3);
+      const threshold = Number(state.settings?.validRefTaskThreshold ?? VALID_REF_TASK_THRESHOLD);
+
+      referrer.balance = roundMoney(Number(referrer.balance || 0) + bonus);
+      referrer.balances = {
+        ...(referrer.balances || {}),
+        main: referrer.balance,
+        refer: roundMoney(Number(referrer.balances?.refer ?? 0) + bonus),
+        totalIncome: roundMoney(Number(referrer.balances?.totalIncome ?? 0) + bonus)
+      };
+
+      const filteredMembers = (referrer.referMembers || []).filter((m) => String(m.id) !== uid);
+      referrer.referMembers = [
+        {
+          id: uid,
+          name: user.name,
+          username: user.username || "",
+          bonus,
+          completedTasks: Number(user.completedTasksCount || 0),
+          valid: Number(user.completedTasksCount || 0) >= threshold,
+          joinedAt: new Date().toISOString()
+        },
+        ...filteredMembers
+      ].slice(0, 200);
+      referrer.referralsCount = referrer.referMembers.length;
+      referrer.validReferralsCount = referrer.referMembers.filter((m) => Number(m.completedTasks || 0) >= threshold).length;
+      referrer.updatedAt = Date.now();
+
+      user.referredBy = refBy;
+      user.referBonusClaimed = true;
+      user.updatedAt = Date.now();
+
+      if (refIdx >= 0) state.users[refIdx] = referrer;
+      else state.users.push(referrer);
+
+      userIdx = state.users.findIndex((u) => String(u.id) === uid);
+      if (userIdx >= 0) state.users[userIdx] = user;
+      else state.users.push(user);
+
+      return { credited: true, bonus, referrerId: refBy };
+    };
+
+    // ===== Admin page route (fixed: no more ERR_TOO_MANY_REDIRECTS) =====
+    const normalizedPath = url.pathname.replace(/\/+$/, "") || "/";
+    if (normalizedPath === "/admin" || normalizedPath === "/admin.html") {
+      const adminAsset = await loadAdminAsset(request, url, env);
+      if (adminAsset) return adminAsset;
+
+      // Fallback: minimal built-in admin page (shown only if admin.html is missing)
+      const adminHtml = `<!DOCTYPE html>
 <html lang="bn">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Task Flex Admin</title>
-<style>
-*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,"Hind Siliguri",sans-serif}
-body{background:#0f172a;color:#f1f5f9;padding:12px;max-width:760px;margin:0 auto;font-size:14px}
-h2{margin:4px 0 12px}h3{margin-bottom:10px;font-size:15px}
-nav{display:flex;gap:6px;overflow-x:auto;margin-bottom:12px}
-button{border:0;border-radius:9px;padding:9px 12px;font-weight:700;cursor:pointer;background:#10b981;color:#052e16;white-space:nowrap}
-button.g{background:#334155;color:#f1f5f9}button.r{background:#ef4444;color:#fff}button.on{background:#10b981;color:#052e16}
-input,textarea,select{width:100%;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:9px;padding:10px;margin:4px 0 10px;font-size:14px}
-.card{background:#1e293b;border:1px solid #334155;border-radius:13px;padding:13px;margin-bottom:11px;overflow-wrap:anywhere}
-.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-.muted{color:#94a3b8;font-size:12px}
-.stats{display:grid;grid-template-columns:1fr 1fr;gap:9px}.stats .card{margin:0}.stats b{font-size:20px;display:block}
-section{display:none}section.on{display:block}
-#msg{position:fixed;left:12px;right:12px;bottom:12px;background:#f8fafc;color:#0f172a;padding:11px;border-radius:10px;font-weight:700;display:none}
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Task Flex Admin</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 16px; }
+    .wrap { max-width: 760px; margin: 0 auto; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+    input, button { padding: 10px 12px; border-radius: 10px; border: 1px solid #475569; font-size: 14px; }
+    input { background: #0f172a; color: #fff; width: 100%; margin-bottom: 10px; box-sizing: border-box; }
+    button { background: #10b981; color: #052e16; font-weight: 800; cursor: pointer; border: none; }
+    .row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #334155; gap: 8px; flex-wrap: wrap; }
+    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+    .btn-red { background: #ef4444; color: #fff; }
+  </style>
 </head>
 <body>
-<h2>🛠️ Task Flex Admin Panel</h2>
-<div class="card" id="login" style="display:none">
-  <h3>🔒 Admin Key দিন</h3>
-  <input id="key" type="password" placeholder="ADMIN_KEY">
-  <button id="loginBtn">ঢুকুন</button>
-</div>
-<div id="app" style="display:none">
-  <nav>
-    <button class="g on" data-tab="home">📊 হোম</button>
-    <button class="g" data-tab="wd">💸 উইথড্র</button>
-    <button class="g" data-tab="users">👥 ইউজার</button>
-    <button class="g" data-tab="set">⚙️ সেটিংস</button>
-    <button class="g" data-tab="tasks">📝 টাস্ক</button>
-    <button class="g" data-tab="gift">🎟️ গিফট</button>
-    <button class="g" data-tab="send">📩 মেসেজ</button>
-  </nav>
-
-  <section id="home" class="on"><div class="stats" id="stats"></div><div class="row"><button data-act="reload">🔄 রিফ্রেশ</button></div></section>
-
-  <section id="wd">
-    <select id="wdFilter"><option value="pending">Pending</option><option value="approved">Approved</option><option value="rejected">Rejected</option><option value="">সব</option></select>
-    <div id="wdList"></div>
-  </section>
-
-  <section id="users"><input id="search" placeholder="নাম, username বা ID দিয়ে খুঁজুন"><div id="userList"></div></section>
-
-  <section id="set"><div class="card">
-    <label>নোটিশ<textarea id="s_notice" rows="3"></textarea></label>
-    <label>ব্র্যান্ডের নাম<input id="s_brandName"></label>
-    <label>সাপোর্ট আইডি<input id="s_supportNumber"></label>
-    <label>রেফার বোনাস (৳)<input id="s_referBonus" type="number" step="0.01" min="0"></label>
-    <label>উইথড্র কমিশন (%)<input id="s_withdrawCommissionPct" type="number" step="0.01" min="0"></label>
-    <label>উইথড্রর জন্য বৈধ রেফার লাগবে<input id="s_requiredValidReferrals" type="number" min="0"></label>
-    <button data-act="saveSettings">সেভ করুন</button>
-  </div></section>
-
-  <section id="tasks">
-    <div class="muted" style="margin-bottom:8px">এখানে অন্তত একটি টাস্ক সেভ করলে অ্যাপের ডিফল্ট ডেইলি টাস্কের জায়গায় এগুলো দেখাবে।</div>
-    <div id="taskList"></div>
-    <div class="card"><h3>নতুন টাস্ক</h3>
-      <input id="tTitle" placeholder="টাস্কের নাম">
-      <input id="tReward" type="number" step="0.01" min="0" placeholder="রিওয়ার্ড (৳)">
-      <input id="tDesc" placeholder="বিবরণ">
-      <button data-act="addTask">যোগ করুন</button>
+  <div class="wrap">
+    <h2>🛠️ Task Flex Admin Panel</h2>
+    <div class="card">
+      <input id="adminKey" type="password" placeholder="ADMIN_KEY (যদি সেট করা থাকে)" />
+      <button onclick="loadAdmin()">Load Data</button>
+      <span id="statusTxt" style="margin-left:10px;font-size:13px;"></span>
     </div>
-  </section>
-
-  <section id="gift">
-    <div class="card"><h3>নতুন গিফট কোড</h3>
-      <input id="gCode" placeholder="কোড, যেমন: EID2027">
-      <input id="gReward" type="number" step="0.01" min="0" placeholder="কত টাকা (৳)">
-      <input id="gMax" type="number" min="1" placeholder="কতজন নিতে পারবে">
-      <button data-act="addGift">তৈরি করুন</button>
+    <div class="card">
+      <h3>Pending Withdrawals</h3>
+      <div id="wdList">No data</div>
     </div>
-    <div id="giftList"></div>
-  </section>
-
-  <section id="send"><div class="card">
-    <label>কাকে পাঠাবেন (User ID, খালি রাখলে সবাইকে)<input id="mUser"></label>
-    <label>শিরোনাম<input id="mTitle"></label>
-    <label>মেসেজ<textarea id="mText" rows="4"></textarea></label>
-    <button data-act="send">পাঠান</button>
-  </div></section>
-</div>
-<div id="msg"></div>
-
-<script>
-const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const money = (n) => "৳" + Number(n || 0).toFixed(2);
-let state = null, timer;
-let adminKey = "";
-try { adminKey = localStorage.getItem("tf_admin_key") || ""; } catch (_) {}
-
-function toast(t) {
-  $("msg").textContent = t; $("msg").style.display = "block";
-  clearTimeout(timer); timer = setTimeout(() => ($("msg").style.display = "none"), 3000);
-}
-
-async function api(path, body) {
-  const opt = { headers: { "x-admin-key": adminKey }, cache: "no-store" };
-  if (body) { opt.method = "POST"; opt.headers["Content-Type"] = "application/json"; opt.body = JSON.stringify(body); }
-  const res = await fetch(path, opt);
-  const data = await res.json().catch(() => ({}));
-  if (res.status === 401) { $("app").style.display = "none"; $("login").style.display = "block"; }
-  if (!res.ok || data.ok === false) throw new Error(data.error || "সমস্যা হয়েছে (" + res.status + ")");
-  return data;
-}
-
-async function load(fillForm) {
-  state = await api("/api/state");
-  $("login").style.display = "none"; $("app").style.display = "block";
-  if (fillForm) {
-    const s = state.settings || {};
-    ["notice", "brandName", "supportNumber", "referBonus", "withdrawCommissionPct", "requiredValidReferrals"]
-      .forEach((k) => ($("s_" + k).value = s[k] ?? ""));
-  }
-  render();
-}
-
-function render() {
-  const w = state.withdrawals || [], u = state.users || [];
-  const sum = (list, f) => list.reduce((a, x) => a + Number(f(x) || 0), 0);
-  $("stats").innerHTML = [
-    ["মোট ইউজার", u.length],
-    ["Pending উইথড্র", w.filter((x) => x.status === "pending").length],
-    ["ইউজারদের মোট ব্যালেন্স", money(sum(u, (x) => x.balance))],
-    ["মোট পেমেন্ট (Approved)", money(sum(w.filter((x) => x.status === "approved"), (x) => x.amount))]
-  ].map(([a, b]) => `<div class="card"><span class="muted">${a}</span><b>${b}</b></div>`).join("");
-
-  const f = $("wdFilter").value;
-  $("wdList").innerHTML = w.filter((x) => !f || x.status === f).slice(0, 100).map((x) => `
-    <div class="card"><b>${money(x.amount)}</b> • ${esc(x.method)} • <b>${esc(x.account)}</b>
-    <div class="muted">${esc(x.userName)} (${esc(x.userId)}) • ${esc(x.status)} • ${esc(x.createdAt)}</div>
-    ${x.status === "pending" ? `<div class="row"><button data-act="approve" data-id="${esc(x.id)}">✅ Approve</button><button class="r" data-act="reject" data-id="${esc(x.id)}">❌ Reject</button></div>` : ""}</div>`).join("") || '<div class="card">কিছু নেই</div>';
-
-  const q = $("search").value.trim().toLowerCase();
-  $("userList").innerHTML = u.filter((x) => !q || [x.id, x.name, x.username].join(" ").toLowerCase().includes(q)).slice(0, 50).map((x) => `
-    <div class="card"><b>${esc(x.name || x.id)}</b> <span class="muted">${esc(x.username)}</span>
-    <div class="muted">ID: ${esc(x.id)} • বৈধ রেফার: ${Number(x.validReferralsCount || 0)} • টাস্ক: ${Number(x.completedTasksCount || 0)}${x.banned ? " • 🚫 Banned" : ""}${x.bannedAds ? " • Ads বন্ধ" : ""}</div>
-    <div>ব্যালেন্স: <b>${money(x.balance)}</b></div>
-    <div class="row" data-id="${esc(x.id)}">
-      <button data-act="adjust_balance">+/- টাকা</button>
-      <button class="g" data-act="set_balance">ব্যালেন্স সেট</button>
-      <button class="g" data-act="${x.banned ? "unban" : "ban"}">${x.banned ? "Unban" : "Ban"}</button>
-      <button class="g" data-act="${x.bannedAds ? "unban_ads" : "ban_ads"}">${x.bannedAds ? "Ads চালু" : "Ads বন্ধ"}</button>
-      <button class="r" data-act="delete">ডিলিট</button>
-    </div></div>`).join("") || '<div class="card">কোনো ইউজার নেই</div>';
-
-  $("taskList").innerHTML = (state.dailyTasks || []).map((t, i) => `
-    <div class="card"><b>${esc(t.title)}</b> • ${money(t.reward)}<div class="muted">${esc(t.desc)}</div>
-    <div class="row"><button class="r" data-act="delTask" data-id="${i}">মুছুন</button></div></div>`).join("");
-
-  $("giftList").innerHTML = Object.entries(state.giftCodes || {}).map(([code, g]) => `
-    <div class="card"><b>${esc(code)}</b> • ${money(g.reward)}
-    <div class="muted">নিয়েছে: ${(g.claimedBy || []).length} / ${Number(g.maxClaims || 10)}</div>
-    <div class="row"><button class="r" data-act="delGift" data-id="${esc(code)}">মুছুন</button></div></div>`).join("");
-}
-
-async function handle(act, el) {
-  const id = el.dataset.id || el.parentElement.dataset.id;
-  if (act === "reload") await load(true);
-  else if (act === "approve" || act === "reject") {
-    let note = "";
-    if (act === "approve") { if (!confirm("টাকা পাঠিয়েছেন? Approve করবেন?")) return; }
-    else { note = prompt("বাতিলের কারণ (খালি রাখা যাবে)", ""); if (note === null) return; }
-    await api("/api/admin/withdraw-action", { id, decision: act, note });
-  } else if (["adjust_balance", "set_balance", "ban", "unban", "ban_ads", "unban_ads", "delete"].includes(act)) {
-    let amount = 0;
-    if (act.endsWith("_balance")) {
-      const v = prompt(act === "set_balance" ? "নতুন ব্যালেন্স কত?" : "কত যোগ করবেন? (কমাতে -10 লিখুন)");
-      if (v === null || v.trim() === "") return;
-      amount = Number(v);
-      if (!Number.isFinite(amount)) return toast("ইংরেজি সংখ্যা লিখুন");
-    } else if (act === "delete" && !confirm("এই ইউজার ডিলিট করবেন?")) return;
-    await api("/api/admin/user-action", { userId: id, action: act, amount });
-  } else if (act === "saveSettings") {
-    const settings = {};
-    ["notice", "brandName", "supportNumber"].forEach((k) => (settings[k] = $("s_" + k).value.trim()));
-    ["referBonus", "withdrawCommissionPct", "requiredValidReferrals"].forEach((k) => {
-      if ($("s_" + k).value !== "") settings[k] = Number($("s_" + k).value);
-    });
-    await api("/api/admin/sync", { settings });
-  } else if (act === "addTask") {
-    const task = { title: $("tTitle").value.trim(), reward: Number($("tReward").value), desc: $("tDesc").value.trim() };
-    if (!task.title) return toast("টাস্কের নাম দিন");
-    await api("/api/admin/sync", { dailyTasks: [...(state.dailyTasks || []), task] });
-    $("tTitle").value = $("tReward").value = $("tDesc").value = "";
-  } else if (act === "delTask") {
-    await api("/api/admin/sync", { dailyTasks: state.dailyTasks.filter((_, i) => i !== Number(id)) });
-  } else if (act === "addGift") {
-    const giftCodeAdd = { code: $("gCode").value.trim().toUpperCase(), reward: Number($("gReward").value), maxClaims: Number($("gMax").value) };
-    if (!giftCodeAdd.code || !(giftCodeAdd.reward > 0) || !(giftCodeAdd.maxClaims >= 1)) return toast("তিনটি ঘরই ঠিকমতো পূরণ করুন");
-    await api("/api/admin/sync", { giftCodeAdd });
-    $("gCode").value = $("gReward").value = $("gMax").value = "";
-  } else if (act === "delGift") {
-    if (!confirm("কোডটি মুছবেন?")) return;
-    await api("/api/admin/sync", { giftCodeDelete: id });
-  } else if (act === "send") {
-    const userId = $("mUser").value.trim(), text = $("mText").value.trim();
-    if (!text) return toast("মেসেজ লিখুন");
-    if (!userId && !confirm("সব ইউজারকে পাঠাবেন?")) return;
-    await api("/api/admin/send-message", { target: userId ? "single" : "all", userId, title: $("mTitle").value.trim(), text });
-    $("mText").value = "";
-  }
-  if (act !== "reload") await load(false);
-  toast("✅ হয়ে গেছে");
-}
-
-document.addEventListener("click", async (e) => {
-  const el = e.target.closest("button");
-  if (!el) return;
-  if (el.dataset.tab) {
-    document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("on", b === el));
-    document.querySelectorAll("section").forEach((s) => s.classList.toggle("on", s.id === el.dataset.tab));
-    return;
-  }
-  el.disabled = true;
-  try {
-    if (el.id === "loginBtn") {
-      adminKey = $("key").value.trim();
-      await load(true);
-      try { localStorage.setItem("tf_admin_key", adminKey); } catch (_) {}
-    } else if (el.dataset.act) await handle(el.dataset.act, el);
-  } catch (err) { toast("❌ " + err.message); }
-  el.disabled = false;
-});
-$("search").addEventListener("input", () => state && render());
-$("wdFilter").addEventListener("change", () => state && render());
-load(true).catch((err) => toast("❌ " + err.message));
-</script>
+    <div class="card">
+      <h3>Users</h3>
+      <div id="userList">No data</div>
+    </div>
+  </div>
+  <script>
+    const key = () => document.getElementById("adminKey").value.trim();
+    async function loadAdmin() {
+      const res = await fetch("/api/state", { headers: { "x-admin-key": key() } });
+      const data = await res.json();
+      if (!res.ok) return alert(data.error || "Unauthorized");
+      document.getElementById("statusTxt").textContent = "Loaded (" + (data.users?.length || 0) + " users)";
+      const pending = (data.withdrawals || []).filter(w => w.status === "pending");
+      document.getElementById("wdList").innerHTML = pending.length ? pending.map(w =>
+        '<div class="row"><div><b>৳' + w.amount + '</b> • ' + w.method + ' • ' + w.account + ' (' + w.userId + ')</div>' +
+        '<div><button class="btn-sm" onclick="wdAct(\'' + w.id + '\',\'approve\')">Approve</button> ' +
+        '<button class="btn-sm btn-red" onclick="wdAct(\'' + w.id + '\',\'reject\')">Reject</button></div></div>'
+      ).join("") : "No pending withdrawals";
+      document.getElementById("userList").innerHTML = (data.users || []).slice(0, 50).map(u =>
+        '<div class="row"><div><b>' + (u.name || u.id) + '</b> (ID: ' + u.id + ') • Bal: ৳' + Number(u.balance || 0).toFixed(2) + '</div>' +
+        '<div><button class="btn-sm" onclick="adjBal(\'' + u.id + '\',10)">+৳10</button></div></div>'
+      ).join("");
+    }
+    async function wdAct(id, decision) {
+      await fetch("/api/admin/withdraw-action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-admin-key": key() },
+        body: JSON.stringify({ id, decision })
+      });
+      loadAdmin();
+    }
+    async function adjBal(userId, amount) {
+      await fetch("/api/admin/user-action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-admin-key": key() },
+        body: JSON.stringify({ userId, action: "adjust_balance", amount })
+      });
+      loadAdmin();
+    }
+  </script>
 </body>
-</html>
+</html>`;
+      return new Response(adminHtml, {
+        headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }
+      });
+    }
+
+    if (!env.TASKFLEX_KV && url.pathname.startsWith("/api/") && url.pathname !== "/api/verify-join") {
+      return jsonResponse({ ok: false, error: "TASKFLEX_KV missing" }, 500);
+    }
+
+    if (url.pathname === "/api/state" && request.method === "GET") {
+      const state = await getState();
+      const userId = url.searchParams.get("userId");
+      if (userId) {
+        const uid = String(userId);
+        const user = state.users.find((u) => String(u.id) === uid) || null;
+        const inbox = user ? (user.inbox || []) : [];
+        const myWithdrawals = state.withdrawals.filter((w) => String(w.userId) === uid).slice(0, 25);
+        return jsonResponse({
+          ok: true,
+          user,
+          inbox,
+          withdrawals: myWithdrawals,
+          unreadCount: inbox.filter((m) => !m.read).length,
+          settings: state.settings,
+          dailyTasks: state.dailyTasks
+        });
+      }
+      if (!isAdmin()) return deny();
+      return jsonResponse(state);
+    }
+
+    if (url.pathname === "/api/gift/redeem" && request.method === "POST") {
+      try {
+        const body = await request.json();
+        const uid = String(body.userId || "").trim();
+        const code = String(body.code || "").trim().toUpperCase();
+        if (!uid || !code) return jsonResponse({ ok: false, error: "userId ও code প্রয়োজন" }, 400);
+
+        const state = await getState();
+        const idx = state.users.findIndex((u) => String(u.id) === uid);
+        const user = idx >= 0
+          ? normalizeUser(state.users[idx], { id: uid })
+          : normalizeUser(null, { id: uid, name: `User ${uid}` });
+
+        if (user.claimedGiftCodes.includes(code)) {
+          return jsonResponse({ ok: false, error: "এই কোডটি আপনি ইতিমধ্যে ক্লেইম করেছেন!" }, 400);
+        }
+
+        const existingCode = state.giftCodes[code];
+        if (!existingCode) {
+          return jsonResponse({ ok: false, error: "ভুল গিফট কোড!" }, 400);
+        }
+        if (existingCode.claimedBy.length >= (existingCode.maxClaims || 10)) {
+          return jsonResponse({ ok: false, error: "এই গিফট কোডের লিমিট শেষ হয়ে গেছে!" }, 400);
+        }
+
+        const reward = roundMoney(existingCode.reward || 5);
+        existingCode.claimedBy.push(uid);
+        state.giftCodes[code] = existingCode;
+
+        user.claimedGiftCodes.push(code);
+        user.balance = roundMoney(Number(user.balance || 0) + reward);
+        user.balances = {
+          ...(user.balances || {}),
+          main: user.balance,
+          totalIncome: roundMoney(Number(user.balances?.totalIncome ?? 0) + reward)
+        };
+        if (idx >= 0) state.users[idx] = user;
+        else state.users.push(user);
+
+        await saveState(state);
+        return jsonResponse({ ok: true, reward, balance: user.balance, claims: existingCode.claimedBy.length });
+      } catch (err) {
+        return jsonResponse({ ok: false, error: "Gift redeem failed" }, 400);
+      }
+    }
+
+    if (url.pathname === "/api/refer/register" && request.method === "POST") {
+      try {
+        const body = await request.json();
+        const uid = String(body.userId || "").trim();
+        const referredBy = String(body.referredBy || "").trim();
+        if (!uid) return jsonResponse({ ok: false, error: "userId required" }, 400);
+
+        const state = await getState();
+        const result = applyReferralRegister(state, uid, referredBy, {
+          name: body.name,
+          username: body.username,
+          avatarText: body.avatarText
+        });
+        await saveState(state);
+        return jsonResponse({ ok: true, ...result });
+      } catch (err) {
+        return jsonResponse({ ok: false, error: "Refer register failed", detail: String(err?.message || err) }, 400);
+      }
+    }
+
+    if (url.pathname === "/api/task/complete" && request.method === "POST") {
+      try {
+        const body = await request.json();
+        const uid = String(body.userId || "").trim();
+        if (!uid) return jsonResponse({ ok: false, error: "userId required" }, 400);
+
+        const state = await getState();
+        const idx = state.users.findIndex((u) => String(u.id) === uid);
+        const user = idx >= 0
+          ? normalizeUser(state.users[idx], { id: uid })
+          : normalizeUser(null, { id: uid, name: body.name || `User ${uid}` });
+
+        user.completedTasksCount = Number(user.completedTasksCount || 0) + 1;
+        user.updatedAt = Date.now();
+        if (idx >= 0) state.users[idx] = user;
+        else state.users.push(user);
+
+        if (user.referredBy) {
+          syncReferrerValidCount(state, user.referredBy, uid, user.completedTasksCount);
+        }
+
+        await saveState(state);
+        return jsonResponse({ ok: true, completedTasksCount: user.completedTasksCount });
+      } catch (err) {
+        return jsonResponse({ ok: false, error: "Task count failed" }, 400);
+      }
+    }
+
+    if (url.pathname === "/api/withdraw" && request.method === "POST") {
+      try {
+        const body = await request.json();
+        const uid = String(body.userId || "").trim();
+        const amount = Number(body.amount);
+        const method = String(body.method || "bKash").trim();
+        const account = String(body.account || "").trim();
+
+        if (!uid || !account || !ALLOWED_METHODS.has(method) || !Object.prototype.hasOwnProperty.call(WITHDRAW_TIERS, amount)) {
+          return jsonResponse({ ok: false, error: "অবৈধ উইথড্র পরিমাণ, মেথড বা নম্বর!" }, 400);
+        }
+
+        const tier = WITHDRAW_TIERS[amount];
+        const state = await getState();
+        const idx = state.users.findIndex((u) => String(u.id) === uid);
+        if (idx < 0) return jsonResponse({ ok: false, error: "User not found" }, 404);
+
+        const user = normalizeUser(state.users[idx], { id: uid });
+        if (user.banned) return jsonResponse({ ok: false, error: "Account banned" }, 403);
+
+        const reqValidRefs = Number(state.settings?.requiredValidReferrals ?? REQUIRED_VALID_REFERRALS);
+        const validRefs = Number(user.validReferralsCount || 0);
+        if (validRefs < reqValidRefs) {
+          const shortRefs = reqValidRefs - validRefs;
+          return jsonResponse({
+            ok: false,
+            error: `আপনার বৈধ রেফার প্রয়োজন ${reqValidRefs}টি, বর্তমানে আছে ${validRefs}টি, আরও ${shortRefs}টি প্রয়োজন।`
+          }, 400);
+        }
+
+        const tierKey = String(amount);
+        const usedCount = Number(user.withdrawTierCounts?.[tierKey] || 0);
+        if (tier.maxCount !== null && usedCount >= tier.maxCount) {
+          return jsonResponse({
+            ok: false,
+            error: `৳${amount} সর্বোচ্চ ${tier.maxCount} বার করা যাবে।`
+          }, 400);
+        }
+
+        const fee = roundMoney(tier.fee);
+        const totalDeduct = roundMoney(amount + fee);
+        if (Number(user.balance || 0) < totalDeduct) {
+          return jsonResponse({
+            ok: false,
+            error: `ব্যালেন্স অপর্যাপ্ত! মোট ৳${totalDeduct} লাগবে।`
+          }, 400);
+        }
+
+        const nextUserBal = roundMoney(Number(user.balance) - totalDeduct);
+        user.balance = nextUserBal;
+        user.balances = {
+          ...(user.balances || {}),
+          main: nextUserBal,
+          totalWithdraw: roundMoney(Number(user.balances?.totalWithdraw ?? 0) + amount)
+        };
+        user.withdrawTierCounts = {
+          ...(user.withdrawTierCounts || {}),
+          [tierKey]: usedCount + 1
+        };
+        user.updatedAt = Date.now();
+        state.users[idx] = user;
+
+        const pct = Number(state.settings?.withdrawCommissionPct ?? 5);
+        const commission = roundMoney((amount * (Number.isFinite(pct) ? pct : 5)) / 100);
+        let commissionCredited = 0;
+
+        if (user.referredBy && commission > 0) {
+          const refIdx = state.users.findIndex((u) => String(u.id) === String(user.referredBy));
+          if (refIdx >= 0) {
+            const refUser = normalizeUser(state.users[refIdx], { id: user.referredBy });
+            const nextRefBal = roundMoney(Number(refUser.balance || 0) + commission);
+            refUser.balance = nextRefBal;
+            refUser.balances = {
+              ...(refUser.balances || {}),
+              main: nextRefBal,
+              refer: roundMoney(Number(refUser.balances?.refer ?? 0) + commission),
+              totalIncome: roundMoney(Number(refUser.balances?.totalIncome ?? 0) + commission)
+            };
+            refUser.updatedAt = Date.now();
+            state.users[refIdx] = refUser;
+            commissionCredited = commission;
+          }
+        }
+
+        const record = {
+          id: "wd_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+          userId: uid,
+          userName: user.name,
+          method,
+          account,
+          amount,
+          fee,
+          totalDeduct,
+          referredBy: user.referredBy || null,
+          commission: commissionCredited,
+          status: "pending",
+          createdAt: new Date().toISOString()
+        };
+        state.withdrawals.unshift(record);
+
+        await saveState(state);
+        return jsonResponse({ ok: true, balance: nextUserBal, fee, commission: commissionCredited, withdrawal: record });
+      } catch (err) {
+        return jsonResponse({ ok: false, error: "Withdraw failed", detail: String(err?.message || err) }, 400);
+      }
+    }
+
+    if (url.pathname === "/api/spin" && request.method === "GET") {
+      return jsonResponse({ ok: true, message: "Use POST /api/spin" });
+    }
+
+    if (url.pathname === "/api/spin" && request.method === "POST") {
+      try {
+        const body = await request.json();
+        const uid = String(body.userId || "").trim();
+        if (!uid) return jsonResponse({ ok: false, error: "userId required" }, 400);
+
+        const current = await getState();
+        const idx = current.users.findIndex((u) => String(u.id) === uid);
+        const existing = idx >= 0 ? current.users[idx] : null;
+
+        if (existing && existing.banned) {
+          return jsonResponse({ ok: false, error: "Account banned" }, 403);
+        }
+
+        const now = Date.now();
+        const lastSpinAt = Number(existing?.lastSpinAt || 0);
+        if (lastSpinAt && now - lastSpinAt < SPIN_COOLDOWN_MS) {
+          return jsonResponse({ ok: false, error: "Too many spin requests" }, 429);
+        }
+
+        const rawReward = Number(body.reward);
+        const safeReward = ALLOWED_SPIN_REWARDS.has(rawReward) ? roundMoney(rawReward) : 0.2;
+
+        const user = normalizeUser(existing, {
+          id: uid,
+          name: body.name,
+          username: body.username,
+          avatarText: body.avatarText
+        });
+
+        const nextBal = roundMoney(Number(user.balance || 0) + safeReward);
+        const prevBalances = user.balances && typeof user.balances === "object" ? user.balances : {};
+
+        user.balance = nextBal;
+        user.balances = {
+          ...prevBalances,
+          main: nextBal,
+          totalIncome: roundMoney(Number(prevBalances.totalIncome ?? 0) + safeReward)
+        };
+        user.lastSpinAt = now;
+        user.updatedAt = now;
+
+        if (idx >= 0) current.users[idx] = user;
+        else current.users.push(user);
+
+        await saveState(current);
+        return jsonResponse({ ok: true, reward: safeReward, balance: nextBal, user });
+      } catch (err) {
+        return jsonResponse({ ok: false, error: "Spin failed", detail: String(err?.message || err) }, 400);
+      }
+    }
+
+    if (url.pathname === "/api/sync" && request.method === "POST") {
+      try {
+        const incoming = await request.json();
+        const current = await getState();
+
+        if (incoming?.user && incoming.user.id) {
+          const uid = String(incoming.user.id);
+          const idx = current.users.findIndex((u) => String(u.id) === uid);
+          const safeIncomingUser = { ...incoming.user };
+          delete safeIncomingUser.balance;
+          delete safeIncomingUser.balances;
+
+          if (idx >= 0) {
+            current.users[idx] = normalizeUser(current.users[idx], safeIncomingUser);
+          } else {
+            current.users.push(normalizeUser(null, { ...safeIncomingUser, balance: 0 }, { allowIncomingBalance: true }));
+          }
+
+          if (safeIncomingUser.referredBy) {
+            applyReferralRegister(current, uid, safeIncomingUser.referredBy, safeIncomingUser);
+          }
+        }
+
+        await saveState(current);
+        return jsonResponse({ ok: true });
+      } catch (err) {
+        return jsonResponse({ ok: false, error: "Sync failed", detail: String(err?.message || err) }, 400);
+      }
+    }
+
+    if (url.pathname.startsWith("/api/admin/") && !isAdmin()) return deny();
+
+    if (url.pathname === "/api/admin/withdraw-action" && request.method === "POST") {
+      try {
+        const body = await request.json();
+        const withdrawId = String(body.id || "").trim();
+        const decision = String(body.decision || "").trim();
+        const note = String(body.note || "").trim();
+
+        if (!withdrawId || !["approve", "reject"].includes(decision)) {
+          return jsonResponse({ ok: false, error: "Invalid withdraw action" }, 400);
+        }
+
+        const state = await getState();
+        const wIdx = state.withdrawals.findIndex((w) => String(w.id) === withdrawId);
+        if (wIdx < 0) return jsonResponse({ ok: false, error: "Withdrawal not found" }, 404);
+
+        const wd = state.withdrawals[wIdx];
+        if (wd.status !== "pending") {
+          return jsonResponse({ ok: false, error: `Already ${wd.status}` }, 400);
+        }
+
+        const uIdx = state.users.findIndex((u) => String(u.id) === String(wd.userId));
+        const msg = {
+          id: "msg_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+          title: decision === "approve" ? "✅ Withdraw Approved" : "❌ Withdraw Rejected",
+          text: decision === "approve"
+            ? `আপনার ৳${wd.amount} (${wd.method} - ${wd.account}) উইথড্র অনুমোদিত হয়েছে।`
+            : `আপনার ৳${wd.amount} উইথড্র বাতিল হয়েছে এবং ব্যালেন্স ফেরত দেওয়া হয়েছে।${note ? " কারণ: " + note : ""}`,
+          type: decision === "approve" ? "success" : "warning",
+          read: false,
+          createdAt: new Date().toISOString()
+        };
+
+        if (decision === "approve") {
+          wd.status = "approved";
+          wd.updatedAt = new Date().toISOString();
+          if (uIdx >= 0) {
+            const u = normalizeUser(state.users[uIdx], { id: wd.userId });
+            u.inbox = [msg, ...(u.inbox || [])];
+            state.users[uIdx] = u;
+          }
+        } else {
+          wd.status = "rejected";
+          wd.rejectNote = note;
+          wd.updatedAt = new Date().toISOString();
+          if (uIdx >= 0) {
+            const u = normalizeUser(state.users[uIdx], { id: wd.userId });
+            const refund = roundMoney(Number(wd.totalDeduct ?? (Number(wd.amount || 0) + Number(wd.fee || 0))));
+            u.balance = roundMoney(Number(u.balance || 0) + refund);
+            u.balances = {
+              ...(u.balances || {}),
+              main: u.balance,
+              totalWithdraw: Math.max(0, roundMoney(Number(u.balances?.totalWithdraw ?? 0) - Number(wd.amount || 0)))
+            };
+            const tierKey = String(wd.amount);
+            const counts = { ...(u.withdrawTierCounts || {}) };
+            if (counts[tierKey]) counts[tierKey] = Math.max(0, Number(counts[tierKey]) - 1);
+            u.withdrawTierCounts = counts;
+            u.inbox = [msg, ...(u.inbox || [])];
+            state.users[uIdx] = u;
+          }
+        }
+
+        state.withdrawals[wIdx] = wd;
+        await saveState(state);
+        return jsonResponse({ ok: true, withdrawal: wd });
+      } catch (err) {
+        return jsonResponse({ ok: false, error: "Withdraw action failed", detail: String(err?.message || err) }, 400);
+      }
+    }
+
+    if (url.pathname === "/api/admin/sync" && request.method === "POST") {
+      try {
+        const parsed = JSON.parse(await request.text());
+        const current = await getState();
+        const merged = { ...current };
+        if (parsed.settings && typeof parsed.settings === "object") {
+          merged.settings = { ...current.settings, ...parsed.settings };
+        }
+        if (Array.isArray(parsed.dailyTasks)) merged.dailyTasks = parsed.dailyTasks;
+        if (Array.isArray(parsed.withdrawals)) merged.withdrawals = parsed.withdrawals;
+        const addCode = String(parsed.giftCodeAdd?.code || "").trim().toUpperCase();
+        if (addCode) {
+          merged.giftCodes[addCode] = {
+            reward: roundMoney(parsed.giftCodeAdd.reward),
+            maxClaims: Number(parsed.giftCodeAdd.maxClaims) || 1,
+            claimedBy: merged.giftCodes[addCode]?.claimedBy || []
+          };
+        }
+        if (parsed.giftCodeDelete) delete merged.giftCodes[String(parsed.giftCodeDelete)];
+        await saveState(merged);
+        return jsonResponse({ ok: true });
+      } catch (_) {
+        return jsonResponse({ ok: false, error: "Invalid admin sync payload" }, 400);
+      }
+    }
+
+    if (url.pathname === "/api/admin/user-action" && request.method === "POST") {
+      try {
+        const body = await request.json();
+        const uid = String(body.userId || "").trim();
+        const action = String(body.action || "").trim();
+        const amount = Number(body.amount ?? 0);
+
+        const current = await getState();
+        const idx = current.users.findIndex((u) => String(u.id) === uid);
+        if (idx < 0) return jsonResponse({ ok: false, error: "User not found" }, 404);
+
+        if (action === "delete") {
+          current.users.splice(idx, 1);
+          await saveState(current);
+          return jsonResponse({ ok: true, deleted: uid });
+        }
+
+        const user = { ...current.users[idx], balance: roundMoney(current.users[idx].balance ?? 0) };
+        if (action === "ban") user.banned = true;
+        if (action === "unban") user.banned = false;
+        if (action === "ban_ads") user.bannedAds = true;
+        if (action === "unban_ads") user.bannedAds = false;
+        if (action === "adjust_balance" && Number.isFinite(amount)) user.balance = roundMoney(user.balance + amount);
+        if (action === "set_balance" && Number.isFinite(amount)) user.balance = roundMoney(amount);
+
+        const prevBalances = user.balances && typeof user.balances === "object" ? user.balances : {};
+        user.balances = { ...prevBalances, main: user.balance };
+
+        current.users[idx] = user;
+        await saveState(current);
+        return jsonResponse({ ok: true, user });
+      } catch (_) {
+        return jsonResponse({ ok: false, error: "Action failed" }, 400);
+      }
+    }
+
+    if (url.pathname === "/api/admin/send-message" && request.method === "POST") {
+      try {
+        const body = await request.json();
+        const target = String(body.target || "single").trim();
+        const userId = String(body.userId || "").trim();
+        const title = String(body.title || "অ্যাডমিন সতর্কবার্তা").trim();
+        const text = String(body.text || "").trim();
+        const type = String(body.type || "warning").trim();
+
+        if (!text) return jsonResponse({ ok: false, error: "Message text required" }, 400);
+
+        const msg = {
+          id: "msg_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
+          title, text, type, read: false,
+          createdAt: new Date().toISOString()
+        };
+
+        const current = await getState();
+        current.users = current.users.map((u) => {
+          const inbox = Array.isArray(u.inbox) ? u.inbox : [];
+          if (target === "all" || String(u.id) === userId) return { ...u, inbox: [msg, ...inbox] };
+          return { ...u, inbox };
+        });
+
+        current.messages.unshift({ ...msg, target, userId: target === "all" ? null : userId });
+        await saveState(current);
+        return jsonResponse({ ok: true, message: msg });
+      } catch (_) {
+        return jsonResponse({ ok: false, error: "Send message failed" }, 400);
+      }
+    }
+
+    if (url.pathname === "/api/inbox/read" && request.method === "POST") {
+      try {
+        const body = await request.json();
+        const uid = String(body.userId || "").trim();
+        const messageId = body.messageId ? String(body.messageId) : null;
+
+        const current = await getState();
+        const idx = current.users.findIndex((u) => String(u.id) === uid);
+        if (idx < 0) return jsonResponse({ ok: false, error: "User not found" }, 404);
+
+        const user = { ...current.users[idx] };
+        user.inbox = (user.inbox || []).map((m) => (!messageId || String(m.id) === messageId ? { ...m, read: true } : m));
+        current.users[idx] = user;
+
+        await saveState(current);
+        return jsonResponse({ ok: true, inbox: user.inbox, unreadCount: user.inbox.filter((m) => !m.read).length });
+      } catch (_) {
+        return jsonResponse({ ok: false, error: "Read update failed" }, 400);
+      }
+    }
+
+    if (url.pathname === "/api/verify-join") {
+      if (request.method !== "POST") return jsonResponse({ ok: false, error: "Method not allowed" }, 405);
+      try {
+        const body = await request.json();
+        const initData = String(body.initData || "").trim();
+        let userId = String(body.userId || "").trim();
+        let userSource = "body";
+        const chatIds = Array.isArray(body.chatIds) ? body.chatIds : [];
+
+        if (initData) {
+          const params = new URLSearchParams(initData);
+          const userRaw = params.get("user");
+          if (userRaw) {
+            try {
+              const tgUser = JSON.parse(userRaw);
+              if (tgUser?.id) { userId = String(tgUser.id); userSource = "initData"; }
+            } catch (_) {}
+          }
+        }
+
+        if (!env.BOT_TOKEN) return jsonResponse({ ok: false, error: "BOT_TOKEN missing" }, 500);
+        if (!userId || chatIds.length === 0) return jsonResponse({ ok: false, error: "Missing userId or chatIds" }, 400);
+
+        const results = [];
+        for (const rawId of chatIds) {
+          const cleanId = String(rawId || "").trim();
+          if (!cleanId) continue;
+          const chatId = cleanId.startsWith("@") ? cleanId.toLowerCase() : cleanId;
+          const res = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/getChatMember?chat_id=${encodeURIComponent(chatId)}&user_id=${encodeURIComponent(userId)}`);
+          const data = await res.json();
+          const status = data?.ok ? data.result?.status : "error";
+          results.push({
+            chatId: cleanId,
+            status,
+            joined: ["member", "administrator", "creator"].includes(status),
+            error_code: data?.error_code || null,
+            description: data?.ok ? null : (data?.description || "Telegram API error")
+          });
+        }
+
+        const allJoined = results.length > 0 && results.every((r) => r.joined);
+        return jsonResponse({ ok: allJoined, userId, userSource, results });
+      } catch (err) {
+        return jsonResponse({ ok: false, error: "Verify failed", detail: String(err?.message || err) }, 500);
+      }
+    }
+
+    if (env.ASSETS) return env.ASSETS.fetch(request);
+    return new Response("Not found", { status: 404 });
+  }
+};
