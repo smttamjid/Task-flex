@@ -86,10 +86,10 @@
     .brand-tag { border: 1px solid #e5e7eb; color: var(--green); background: #fff; padding: 4px 13px; border-radius: 999px; font-size: 12px; font-weight: 800; }
 
     .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-    .tile-btn { position: relative; background: linear-gradient(180deg, #ffffff 0%, #f1f6f9 100%); border: 1px solid #e2e8f0; border-radius: 16px; padding: 14px 6px 12px; text-align: center; cursor: pointer; box-shadow: 0 4px 12px rgba(15,23,42,0.06); transition: transform 0.16s ease, box-shadow 0.16s ease; }
+    .tile-btn { position: relative; background: linear-gradient(180deg, #ffffff 0%, #f1f6f9 100%); border: 1px solid #e2e8f0; border-radius: 16px; padding: 13px 6px 11px; text-align: center; cursor: pointer; box-shadow: 0 4px 12px rgba(15,23,42,0.06); transition: transform 0.16s ease, box-shadow 0.16s ease; }
     .tile-btn:active { transform: scale(0.95); box-shadow: 0 2px 6px rgba(15,23,42,0.08); }
-    .tile-icon { width: 46px; height: 46px; margin: 0 auto 7px; border-radius: 14px; background: linear-gradient(135deg, #ecfdf5, #dcfce7); display: grid; place-items: center; font-size: 25px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.8); }
-    .tile-text { font-size: 12.5px; font-weight: 800; color: #1f2937; }
+    .tile-icon { width: 44px; height: 44px; margin: 0 auto 6px; border-radius: 14px; background: linear-gradient(135deg, #ecfdf5, #dcfce7); display: grid; place-items: center; font-size: 24px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.8); }
+    .tile-text { font-size: 12px; font-weight: 800; color: #1f2937; }
 
     .ref-meta { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; color: #374151; margin: 8px 0; }
     .ref-link-box { width: 100%; background: #f3f4f6; border: 1px solid #e5e7eb; border-radius: 10px; padding: 9px 10px; font-size: 12px; margin-bottom: 10px; }
@@ -284,19 +284,28 @@
 
         <div class="panel-card">
           <div class="panel-top">
-            <div class="panel-title"><span class="dots-badge">:::</span><span>Quick Actions</span></div>
+            <div class="panel-title"><span class="dots-badge">:::</span><span>সকল কাজ ও অপশন</span></div>
             <div class="brand-tag" id="brandBadge">Task Flex</div>
           </div>
           <div class="grid-3">
             <div class="tile-btn" onclick="switchTab('tasks')"><div class="tile-icon">📋</div><div class="tile-text">টাস্ক</div></div>
             <div class="tile-btn" onclick="switchTab('micro')"><div class="tile-icon">💼</div><div class="tile-text">মাইক্রো জব</div></div>
+            <div class="tile-btn" onclick="switchTab('tasks')"><div class="tile-icon">📂</div><div class="tile-text">আমার কাজ</div></div>
+            <div class="tile-btn" onclick="switchTab('tasks')"><div class="tile-icon">📺</div><div class="tile-text">বিজ্ঞাপন</div></div>
             <div class="tile-btn" onclick="openGameZone('list')"><div class="tile-icon">🎮</div><div class="tile-text">গেম জোন</div></div>
             <div class="tile-btn" onclick="openGeneralByCat('typing')"><div class="tile-icon">⌨️</div><div class="tile-text">টাইপিং জব</div></div>
             <div class="tile-btn" onclick="openGameZone('quiz')"><div class="tile-icon">🧩</div><div class="tile-text">কুইজ জব</div></div>
+            <div class="tile-btn" onclick="switchTab('tasks')"><div class="tile-icon">📰</div><div class="tile-text">আর্টিকেল</div></div>
+            <div class="tile-btn" onclick="switchTab('tasks')"><div class="tile-icon">📱</div><div class="tile-text">অ্যাপ ভিজিট</div></div>
+            <div class="tile-btn" onclick="switchTab('tasks')"><div class="tile-icon">👍</div><div class="tile-text">সোশ্যাল জব</div></div>
+            <div class="tile-btn" onclick="switchTab('tasks')"><div class="tile-icon">▶️</div><div class="tile-text">ভিডিও টাস্ক</div></div>
+            <div class="tile-btn" onclick="switchTab('tasks')"><div class="tile-icon">🎁</div><div class="tile-text">ডেইলি বোনাস</div></div>
+            <div class="tile-btn" onclick="switchTab('tasks')"><div class="tile-icon">📊</div><div class="tile-text">সার্ভে জব</div></div>
+            <div class="tile-btn" onclick="switchTab('tasks')"><div class="tile-icon">📝</div><div class="tile-text">রিভিউ জব</div></div>
             <div class="tile-btn" onclick="switchTab('team')"><div class="tile-icon">🔗</div><div class="tile-text">রেফার</div></div>
-            <div class="tile-btn" onclick="openGameZone('spin')"><div class="tile-icon">🎡</div><div class="tile-text">স্পিন</div></div>
             <div class="tile-btn" onclick="switchTab('wallet')"><div class="tile-icon">💸</div><div class="tile-text">উইথড্র</div></div>
-            <div class="tile-btn" onclick="switchTab('inbox')"><span class="red-badge" id="tileInboxBadge">0</span><div class="tile-icon">📩</div><div class="tile-text">Inbox</div></div>
+            <div class="tile-btn" onclick="switchTab('inbox')"><span class="red-badge" id="tileInboxBadge">0</span><div class="tile-icon">📩</div><div class="tile-text">ইনবক্স</div></div>
+            <div class="tile-btn" onclick="switchTab('profile')"><div class="tile-icon">👤</div><div class="tile-text">প্রোফাইল</div></div>
           </div>
         </div>
 
@@ -307,7 +316,10 @@
             <span>TG ID: <b id="homeTgId">5421918940</b></span>
           </div>
           <input id="homeRefInput" class="ref-link-box" readonly />
-          <button class="copy-btn" onclick="copyRefLink()">📋 Copy Refer Link</button>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <button class="copy-btn" onclick="copyRefLink()">📋 Copy Link</button>
+            <button class="pill-btn" style="font-weight:800;" onclick="shareRefTelegram()">📤 Share</button>
+          </div>
         </div>
       </section>
 
