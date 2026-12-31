@@ -50,7 +50,7 @@ export default {
 
     const getState = async () => {
       const raw = await env.TASKFLEX_KV.get("taskflex_state");
-      let state = { users: [], withdrawals: [], dailyTasks: [], settings: {}, messages: [] };
+      let state = { users: [], withdrawals: [], dailyTasks: [], settings: {}, messages: [], giftCodes: {} };
       if (raw) {
         try { state = { ...state, ...JSON.parse(raw) }; } catch (_) {}
       }
@@ -58,6 +58,7 @@ export default {
       state.withdrawals = Array.isArray(state.withdrawals) ? state.withdrawals : [];
       state.dailyTasks = Array.isArray(state.dailyTasks) ? state.dailyTasks : [];
       state.messages = Array.isArray(state.messages) ? state.messages : [];
+      state.giftCodes = state.giftCodes && typeof state.giftCodes === "object" ? state.giftCodes : {};
       state.settings = state.settings && typeof state.settings === "object" ? state.settings : {};
       if (typeof state.settings.referBonus !== "number") state.settings.referBonus = 3;
       if (typeof state.settings.withdrawCommissionPct !== "number") state.settings.withdrawCommissionPct = 5;
@@ -110,6 +111,7 @@ export default {
         referMembers,
         completedTasksCount: Number(base.completedTasksCount ?? 0),
         withdrawTierCounts: base.withdrawTierCounts && typeof base.withdrawTierCounts === "object" ? base.withdrawTierCounts : {},
+        claimedGiftCodes: Array.isArray(base.claimedGiftCodes) ? base.claimedGiftCodes : [],
         balance,
         balances: mergedBalances,
         banned: Boolean(base.banned ?? u.banned ?? false),
@@ -198,6 +200,89 @@ export default {
       return { credited: true, bonus, referrerId: refBy };
     };
 
+    // Admin HTML route handling (prevents SPA fallback to index.html)
+    if (url.pathname === "/admin" || url.pathname === "/admin.html") {
+      if (env.ASSETS) {
+        const adminUrl = new URL(request.url);
+        adminUrl.pathname = "/admin.html";
+        const assetRes = await env.ASSETS.fetch(new Request(adminUrl.toString(), request));
+        if (assetRes.status !== 404) return assetRes;
+      }
+      const adminHtml = `<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Task Flex Admin</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 16px; }
+    .wrap { max-width: 760px; margin: 0 auto; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+    input, button { padding: 10px 12px; border-radius: 10px; border: 1px solid #475569; font-size: 14px; }
+    input { background: #0f172a; color: #fff; width: 100%; margin-bottom: 10px; box-sizing: border-box; }
+    button { background: #10b981; color: #052e16; font-weight: 800; cursor: pointer; border: none; }
+    .row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #334155; gap: 8px; flex-wrap: wrap; }
+    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+    .btn-red { background: #ef4444; color: #fff; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h2>🛠️ Task Flex Admin Panel</h2>
+    <div class="card">
+      <input id="adminKey" type="password" placeholder="ADMIN_KEY (যদি সেট করা থাকে)" />
+      <button onclick="loadAdmin()">Load Data</button>
+      <span id="statusTxt" style="margin-left:10px;font-size:13px;"></span>
+    </div>
+    <div class="card">
+      <h3>Pending Withdrawals</h3>
+      <div id="wdList">No data</div>
+    </div>
+    <div class="card">
+      <h3>Users</h3>
+      <div id="userList">No data</div>
+    </div>
+  </div>
+  <script>
+    const key = () => document.getElementById("adminKey").value.trim();
+    async function loadAdmin() {
+      const res = await fetch("/api/state", { headers: { "x-admin-key": key() } });
+      const data = await res.json();
+      if (!res.ok) return alert(data.error || "Unauthorized");
+      document.getElementById("statusTxt").textContent = "Loaded (" + (data.users?.length || 0) + " users)";
+      const pending = (data.withdrawals || []).filter(w => w.status === "pending");
+      document.getElementById("wdList").innerHTML = pending.length ? pending.map(w =>
+        '<div class="row"><div><b>৳' + w.amount + '</b> • ' + w.method + ' • ' + w.account + ' (' + w.userId + ')</div>' +
+        '<div><button class="btn-sm" onclick="wdAct(\'' + w.id + '\',\'approve\')">Approve</button> ' +
+        '<button class="btn-sm btn-red" onclick="wdAct(\'' + w.id + '\',\'reject\')">Reject</button></div></div>'
+      ).join("") : "No pending withdrawals";
+      document.getElementById("userList").innerHTML = (data.users || []).slice(0, 50).map(u =>
+        '<div class="row"><div><b>' + (u.name || u.id) + '</b> (ID: ' + u.id + ') • Bal: ৳' + Number(u.balance || 0).toFixed(2) + '</div>' +
+        '<div><button class="btn-sm" onclick="adjBal(\'' + u.id + '\',10)">+৳10</button></div></div>'
+      ).join("");
+    }
+    async function wdAct(id, decision) {
+      await fetch("/api/admin/withdraw-action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-admin-key": key() },
+        body: JSON.stringify({ id, decision })
+      });
+      loadAdmin();
+    }
+    async function adjBal(userId, amount) {
+      await fetch("/api/admin/user-action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-admin-key": key() },
+        body: JSON.stringify({ userId, action: "adjust_balance", amount })
+      });
+      loadAdmin();
+    }
+  </script>
+</body>
+</html>`;
+      return new Response(adminHtml, { headers: { "Content-Type": "text/html; charset=utf-8" } });
+    }
+
     if (!env.TASKFLEX_KV && url.pathname.startsWith("/api/") && url.pathname !== "/api/verify-join") {
       return jsonResponse({ ok: false, error: "TASKFLEX_KV missing" }, 500);
     }
@@ -222,6 +307,49 @@ export default {
       }
       if (!isAdmin()) return deny();
       return jsonResponse(state);
+    }
+
+    if (url.pathname === "/api/gift/redeem" && request.method === "POST") {
+      try {
+        const body = await request.json();
+        const uid = String(body.userId || "").trim();
+        const code = String(body.code || "").trim().toUpperCase();
+        if (!uid || !code) return jsonResponse({ ok: false, error: "userId ও code প্রয়োজন" }, 400);
+
+        const state = await getState();
+        const idx = state.users.findIndex((u) => String(u.id) === uid);
+        const user = idx >= 0
+          ? normalizeUser(state.users[idx], { id: uid })
+          : normalizeUser(null, { id: uid, name: `User ${uid}` });
+
+        if (user.claimedGiftCodes.includes(code)) {
+          return jsonResponse({ ok: false, error: "এই কোডটি আপনি ইতিমধ্যে ক্লেইম করেছেন!" }, 400);
+        }
+
+        const existingCode = state.giftCodes[code] || { maxClaims: 10, claimedBy: [], reward: 5 };
+        if (existingCode.claimedBy.length >= (existingCode.maxClaims || 10)) {
+          return jsonResponse({ ok: false, error: "এই গিফট কোডের লিমিট শেষ হয়ে গেছে!" }, 400);
+        }
+
+        const reward = roundMoney(existingCode.reward || 5);
+        existingCode.claimedBy.push(uid);
+        state.giftCodes[code] = existingCode;
+
+        user.claimedGiftCodes.push(code);
+        user.balance = roundMoney(Number(user.balance || 0) + reward);
+        user.balances = {
+          ...(user.balances || {}),
+          main: user.balance,
+          totalIncome: roundMoney(Number(user.balances?.totalIncome ?? 0) + reward)
+        };
+        if (idx >= 0) state.users[idx] = user;
+        else state.users.push(user);
+
+        await saveState(state);
+        return jsonResponse({ ok: true, reward, balance: user.balance, claims: existingCode.claimedBy.length });
+      } catch (err) {
+        return jsonResponse({ ok: false, error: "Gift redeem failed" }, 400);
+      }
     }
 
     if (url.pathname === "/api/refer/register" && request.method === "POST") {
