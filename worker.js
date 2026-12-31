@@ -20,6 +20,52 @@ const WITHDRAW_TIERS = {
   1000: { fee: 50, maxCount: null }
 };
 
+/*
+ * ADMIN PAGE LOADER (redirect-loop fix)
+ *
+ * Cloudflare static assets redirect "/admin.html" -> "/admin" (html_handling).
+ * The old code fetched "/admin.html" from ASSETS and returned that redirect
+ * straight to the browser, so /admin kept redirecting to /admin forever
+ * (ERR_TOO_MANY_REDIRECTS).
+ *
+ * This loader asks the asset service itself, follows any redirect INSIDE the
+ * worker (never sending it to the browser), and only returns a real 200 page.
+ * It works with every html_handling mode.
+ */
+async function loadAdminAsset(request, url, env) {
+  if (!env.ASSETS) return null;
+  if (request.method !== "GET" && request.method !== "HEAD") return null;
+
+  const candidates = ["/admin", "/admin.html"];
+  for (const path of candidates) {
+    let target = new URL(path, url.origin);
+    const seen = new Set();
+
+    for (let hop = 0; hop < 4; hop++) {
+      if (seen.has(target.pathname)) break;
+      seen.add(target.pathname);
+
+      const res = await env.ASSETS.fetch(new Request(target.toString(), { method: "GET" }));
+
+      if (res.status >= 300 && res.status < 400) {
+        const loc = res.headers.get("Location");
+        if (!loc) break;
+        target = new URL(loc, target);
+        continue;
+      }
+
+      if (res.status === 200) {
+        const headers = new Headers(res.headers);
+        headers.set("Cache-Control", "no-store");
+        return new Response(res.body, { status: 200, headers });
+      }
+
+      break;
+    }
+  }
+  return null;
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -200,14 +246,13 @@ export default {
       return { credited: true, bonus, referrerId: refBy };
     };
 
-    // Admin HTML route handling (prevents SPA fallback to index.html)
-    if (url.pathname === "/admin" || url.pathname === "/admin.html") {
-      if (env.ASSETS) {
-        const adminUrl = new URL(request.url);
-        adminUrl.pathname = "/admin.html";
-        const assetRes = await env.ASSETS.fetch(new Request(adminUrl.toString(), request));
-        if (assetRes.status !== 404) return assetRes;
-      }
+    // ===== Admin page route (fixed: no more ERR_TOO_MANY_REDIRECTS) =====
+    const normalizedPath = url.pathname.replace(/\/+$/, "") || "/";
+    if (normalizedPath === "/admin" || normalizedPath === "/admin.html") {
+      const adminAsset = await loadAdminAsset(request, url, env);
+      if (adminAsset) return adminAsset;
+
+      // Fallback: minimal built-in admin page (shown only if admin.html is missing)
       const adminHtml = `<!DOCTYPE html>
 <html lang="bn">
 <head>
@@ -280,7 +325,9 @@ export default {
   </script>
 </body>
 </html>`;
-      return new Response(adminHtml, { headers: { "Content-Type": "text/html; charset=utf-8" } });
+      return new Response(adminHtml, {
+        headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }
+      });
     }
 
     if (!env.TASKFLEX_KV && url.pathname.startsWith("/api/") && url.pathname !== "/api/verify-join") {
@@ -314,7 +361,7 @@ export default {
         const body = await request.json();
         const uid = String(body.userId || "").trim();
         const code = String(body.code || "").trim().toUpperCase();
-        if (!uid || !code) return jsonResponse({ ok: false, error: "userId ও code প্রয়োজন" }, 400);
+        if (!uid || !code) return jsonResponse({ ok: false, error: "userId ও code প্রয়োজন" }, 400);
 
         const state = await getState();
         const idx = state.users.findIndex((u) => String(u.id) === uid);
@@ -328,7 +375,7 @@ export default {
 
         const existingCode = state.giftCodes[code] || { maxClaims: 10, claimedBy: [], reward: 5 };
         if (existingCode.claimedBy.length >= (existingCode.maxClaims || 10)) {
-          return jsonResponse({ ok: false, error: "এই গিফট কোডের লিমিট শেষ হয়ে গেছে!" }, 400);
+          return jsonResponse({ ok: false, error: "এই গিফট কোডের লিমিট শেষ হয়ে গেছে!" }, 400);
         }
 
         const reward = roundMoney(existingCode.reward || 5);
@@ -426,7 +473,7 @@ export default {
           const shortRefs = reqValidRefs - validRefs;
           return jsonResponse({
             ok: false,
-            error: `আপনার বৈধ রেফার প্রয়োজন ${reqValidRefs}টি, বর্তমানে আছে ${validRefs}টি, আরও ${shortRefs}টি প্রয়োজন।`
+            error: `আপনার বৈধ রেফার প্রয়োজন ${reqValidRefs}টি, বর্তমানে আছে ${validRefs}টি, আরও ${shortRefs}টি প্রয়োজন।`
           }, 400);
         }
 
@@ -624,8 +671,8 @@ export default {
           id: "msg_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
           title: decision === "approve" ? "✅ Withdraw Approved" : "❌ Withdraw Rejected",
           text: decision === "approve"
-            ? `আপনার ৳${wd.amount} (${wd.method} - ${wd.account}) উইথড্র অনুমোদিত হয়েছে।`
-            : `আপনার ৳${wd.amount} উইথড্র বাতিল হয়েছে এবং ব্যালেন্স ফেরত দেওয়া হয়েছে।${note ? " কারণ: " + note : ""}`,
+            ? `আপনার ৳${wd.amount} (${wd.method} - ${wd.account}) উইথড্র অনুমোদিত হয়েছে।`
+            : `আপনার ৳${wd.amount} উইথড্র বাতিল হয়েছে এবং ব্যালেন্স ফেরত দেওয়া হয়েছে।${note ? " কারণ: " + note : ""}`,
           type: decision === "approve" ? "success" : "warning",
           read: false,
           createdAt: new Date().toISOString()
