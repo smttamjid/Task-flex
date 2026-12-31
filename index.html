@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="bn">
 <head>
@@ -1104,6 +1105,7 @@
           saveStore(current);
         }
         if (Array.isArray(data?.withdrawals)) userWithdrawals = data.withdrawals;
+        if (Array.isArray(data?.dailyTasks) && data.dailyTasks.length) { current.dailyTasks = data.dailyTasks; saveStore(current); }
         if (data?.settings) { current.settings = { ...current.settings, ...data.settings }; saveStore(current); }
         render(); renderInbox();
       } catch (_) {}
