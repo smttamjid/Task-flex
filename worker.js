@@ -1,6 +1,23 @@
 const ALLOWED_SPIN_REWARDS = new Set([0.2, 0.25, 0.5, 1, 2, 3]);
 const SPIN_COOLDOWN_MS = 2000;
 
+const REQUIRED_VALID_REFERRALS = 7;
+const VALID_REF_TASK_THRESHOLD = 5;
+
+const WITHDRAW_TIERS = {
+  30:  { fee: 5,  maxCount: 3 },
+  50:  { fee: 5,  maxCount: 3 },
+  100: { fee: 5,  maxCount: 5 },
+  150: { fee: 10, maxCount: null },
+  200: { fee: 10, maxCount: null },
+  300: { fee: 15, maxCount: null },
+  400: { fee: 20, maxCount: null },
+  500: { fee: 25, maxCount: null },
+  700: { fee: 35, maxCount: null },
+  800: { fee: 40, maxCount: null },
+  1000:{ fee: 50, maxCount: null }
+};
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -42,6 +59,8 @@ export default {
       state.settings = state.settings && typeof state.settings === "object" ? state.settings : {};
       if (typeof state.settings.referBonus !== "number") state.settings.referBonus = 3;
       if (typeof state.settings.withdrawCommissionPct !== "number") state.settings.withdrawCommissionPct = 5;
+      if (typeof state.settings.requiredValidReferrals !== "number") state.settings.requiredValidReferrals = REQUIRED_VALID_REFERRALS;
+      if (typeof state.settings.validRefTaskThreshold !== "number") state.settings.validRefTaskThreshold = VALID_REF_TASK_THRESHOLD;
       return state;
     };
 
@@ -55,11 +74,12 @@ export default {
         u.username ||
         base.name ||
         `User ${id}`;
-      const referralsCount =
-        typeof base.referralsCount === "number" ? base.referralsCount
-        : Array.isArray(base.referrals) ? base.referrals.length
-        : typeof u.referralsCount === "number" ? u.referralsCount
-        : 0;
+
+      const referMembers = Array.isArray(base.referMembers) ? base.referMembers : [];
+      const referralsCount = referMembers.length || Number(base.referralsCount ?? u.referralsCount ?? 0);
+      const validReferralsCount =
+        referMembers.filter((m) => Number(m.completedTasks || 0) >= VALID_REF_TASK_THRESHOLD).length ||
+        Number(base.validReferralsCount ?? 0);
 
       const hasServerBalance = typeof base.balance === "number" && !Number.isNaN(base.balance);
       const balance = hasServerBalance
@@ -85,14 +105,34 @@ export default {
         username: u.username ?? base.username ?? "",
         referredBy: String(base.referredBy || u.referredBy || "").trim(),
         referBonusClaimed: Boolean(base.referBonusClaimed ?? false),
-        referMembers: Array.isArray(base.referMembers) ? base.referMembers : [],
+        referMembers,
+        completedTasksCount: Number(base.completedTasksCount ?? 0),
+        withdrawTierCounts: base.withdrawTierCounts && typeof base.withdrawTierCounts === "object" ? base.withdrawTierCounts : {},
         balance,
         balances: mergedBalances,
         banned: Boolean(base.banned ?? u.banned ?? false),
         bannedAds: Boolean(base.bannedAds ?? u.bannedAds ?? false),
         referralsCount,
+        validReferralsCount,
         inbox: Array.isArray(base.inbox) ? base.inbox : (Array.isArray(u.inbox) ? u.inbox : [])
       };
+    };
+
+    const syncReferrerValidCount = (state, referrerId, childId, childTasksCount) => {
+      if (!referrerId) return;
+      const refIdx = state.users.findIndex((u) => String(u.id) === String(referrerId));
+      if (refIdx < 0) return;
+      const refUser = normalizeUser(state.users[refIdx], { id: referrerId });
+      const threshold = Number(state.settings?.validRefTaskThreshold ?? VALID_REF_TASK_THRESHOLD);
+
+      refUser.referMembers = (refUser.referMembers || []).map((m) => {
+        if (String(m.id) !== String(childId)) return m;
+        const tasks = Math.max(Number(m.completedTasks || 0), Number(childTasksCount || 0));
+        return { ...m, completedTasks: tasks, valid: tasks >= threshold };
+      });
+      refUser.validReferralsCount = refUser.referMembers.filter((m) => Number(m.completedTasks || 0) >= threshold).length;
+      refUser.referralsCount = Math.max(refUser.referMembers.length, Number(refUser.referralsCount || 0));
+      state.users[refIdx] = refUser;
     };
 
     const applyReferralRegister = (state, uid, referredByRaw, userMeta = {}) => {
@@ -115,6 +155,8 @@ export default {
         : normalizeUser(null, { id: refBy, name: `User ${refBy}` });
 
       const bonus = roundMoney(state.settings?.referBonus ?? 3);
+      const threshold = Number(state.settings?.validRefTaskThreshold ?? VALID_REF_TASK_THRESHOLD);
+
       referrer.balance = roundMoney(Number(referrer.balance || 0) + bonus);
       referrer.balances = {
         ...(referrer.balances || {}),
@@ -122,11 +164,22 @@ export default {
         refer: roundMoney(Number(referrer.balances?.refer ?? 0) + bonus),
         totalIncome: roundMoney(Number(referrer.balances?.totalIncome ?? 0) + bonus)
       };
-      referrer.referralsCount = Number(referrer.referralsCount || 0) + 1;
+
+      const filteredMembers = (referrer.referMembers || []).filter((m) => String(m.id) !== uid);
       referrer.referMembers = [
-        { id: uid, name: user.name, username: user.username || "", bonus, joinedAt: new Date().toISOString() },
-        ...(referrer.referMembers || []).filter((m) => String(m.id) !== uid)
-      ].slice(0, 100);
+        {
+          id: uid,
+          name: user.name,
+          username: user.username || "",
+          bonus,
+          completedTasks: Number(user.completedTasksCount || 0),
+          valid: Number(user.completedTasksCount || 0) >= threshold,
+          joinedAt: new Date().toISOString()
+        },
+        ...filteredMembers
+      ].slice(0, 200);
+      referrer.referralsCount = referrer.referMembers.length;
+      referrer.validReferralsCount = referrer.referMembers.filter((m) => Number(m.completedTasks || 0) >= threshold).length;
       referrer.updatedAt = Date.now();
 
       user.referredBy = refBy;
@@ -187,34 +240,91 @@ export default {
       }
     }
 
+    if (url.pathname === "/api/task/complete" && request.method === "POST") {
+      try {
+        const body = await request.json();
+        const uid = String(body.userId || "").trim();
+        if (!uid) return jsonResponse({ ok: false, error: "userId required" }, 400);
+
+        const state = await getState();
+        const idx = state.users.findIndex((u) => String(u.id) === uid);
+        const user = idx >= 0
+          ? normalizeUser(state.users[idx], { id: uid })
+          : normalizeUser(null, { id: uid, name: body.name || `User ${uid}` });
+
+        user.completedTasksCount = Number(user.completedTasksCount || 0) + 1;
+        user.updatedAt = Date.now();
+        if (idx >= 0) state.users[idx] = user;
+        else state.users.push(user);
+
+        if (user.referredBy) {
+          syncReferrerValidCount(state, user.referredBy, uid, user.completedTasksCount);
+        }
+
+        await saveState(state);
+        return jsonResponse({ ok: true, completedTasksCount: user.completedTasksCount });
+      } catch (err) {
+        return jsonResponse({ ok: false, error: "Task count failed" }, 400);
+      }
+    }
+
     if (url.pathname === "/api/withdraw" && request.method === "POST") {
       try {
         const body = await request.json();
         const uid = String(body.userId || "").trim();
-        const amount = roundMoney(body.amount);
+        const amount = Number(body.amount);
         const method = String(body.method || "bKash").trim();
         const account = String(body.account || "").trim();
 
-        if (!uid || amount <= 0 || !account) {
-          return jsonResponse({ ok: false, error: "Invalid withdraw payload" }, 400);
+        if (!uid || !account || !Object.prototype.hasOwnProperty.call(WITHDRAW_TIERS, amount)) {
+          return jsonResponse({ ok: false, error: "অবৈধ উইথড্র পরিমাণ বা নম্বর!" }, 400);
         }
 
+        const tier = WITHDRAW_TIERS[amount];
         const state = await getState();
         const idx = state.users.findIndex((u) => String(u.id) === uid);
         if (idx < 0) return jsonResponse({ ok: false, error: "User not found" }, 404);
 
         const user = normalizeUser(state.users[idx], { id: uid });
         if (user.banned) return jsonResponse({ ok: false, error: "Account banned" }, 403);
-        if (Number(user.balance || 0) < amount) {
-          return jsonResponse({ ok: false, error: "Insufficient balance" }, 400);
+
+        const reqValidRefs = Number(state.settings?.requiredValidReferrals ?? REQUIRED_VALID_REFERRALS);
+        const validRefs = Number(user.validReferralsCount || 0);
+        if (validRefs < reqValidRefs) {
+          return jsonResponse({
+            ok: false,
+            error: `উইথড্র করতে অন্তত ${reqValidRefs}টি বৈধ রেফার লাগবে (আপনার আছে ${validRefs}টি)।`
+          }, 400);
         }
 
-        const nextUserBal = roundMoney(Number(user.balance) - amount);
+        const tierKey = String(amount);
+        const usedCount = Number(user.withdrawTierCounts?.[tierKey] || 0);
+        if (tier.maxCount !== null && usedCount >= tier.maxCount) {
+          return jsonResponse({
+            ok: false,
+            error: `৳${amount} উইথড্র সর্বোচ্চ ${tier.maxCount} বার করা যাবে।`
+          }, 400);
+        }
+
+        const fee = roundMoney(tier.fee);
+        const totalDeduct = roundMoney(amount + fee);
+        if (Number(user.balance || 0) < totalDeduct) {
+          return jsonResponse({
+            ok: false,
+            error: `ব্যালেন্স অপর্যাপ্ত! ৳${amount} উইথড্র ও ৳${fee} ফিসহ মোট ৳${totalDeduct} লাগবে।`
+          }, 400);
+        }
+
+        const nextUserBal = roundMoney(Number(user.balance) - totalDeduct);
         user.balance = nextUserBal;
         user.balances = {
           ...(user.balances || {}),
           main: nextUserBal,
           totalWithdraw: roundMoney(Number(user.balances?.totalWithdraw ?? 0) + amount)
+        };
+        user.withdrawTierCounts = {
+          ...(user.withdrawTierCounts || {}),
+          [tierKey]: usedCount + 1
         };
         user.updatedAt = Date.now();
         state.users[idx] = user;
@@ -248,6 +358,8 @@ export default {
           method,
           account,
           amount,
+          fee,
+          totalDeduct,
           referredBy: user.referredBy || null,
           commission: commissionCredited,
           status: "pending",
@@ -256,7 +368,7 @@ export default {
         state.withdrawals.unshift(record);
 
         await saveState(state);
-        return jsonResponse({ ok: true, balance: nextUserBal, commission: commissionCredited, withdrawal: record });
+        return jsonResponse({ ok: true, balance: nextUserBal, fee, commission: commissionCredited, withdrawal: record });
       } catch (err) {
         return jsonResponse({ ok: false, error: "Withdraw failed", detail: String(err?.message || err) }, 400);
       }
