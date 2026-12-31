@@ -134,6 +134,12 @@
     .status-approved { background: #dcfce7; color: #15803d; }
     .status-rejected { background: #fee2e2; color: #b91c1c; }
 
+    .popup-badge { display: inline-block; font-size: 11.5px; font-weight: 900; padding: 4px 10px; border-radius: 999px; margin-bottom: 8px; }
+    .popup-badge.warn { background: #fef2f2; color: #dc2626; }
+    .popup-badge.ok { background: #e6f6ee; color: #066133; }
+    .popup-highlight { background: #f4f7f9; border: 1px solid #e5e7eb; border-radius: 12px; padding: 10px 12px; margin: 10px 0 12px; }
+    .popup-highlight .info-row { padding: 6px 0; }
+
     .fab-wa { position: fixed; right: 14px; bottom: 82px; width: 50px; height: 50px; border-radius: 50%; background: #22c55e; color: #fff; border: 3px solid #fff; display: grid; place-items: center; font-size: 24px; cursor: pointer; z-index: 35; }
     .bottom-nav { position: fixed; left: 0; right: 0; bottom: 0; height: 66px; background: var(--green); border-top-left-radius: 22px; border-top-right-radius: 22px; display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; padding: 4px 6px 6px; z-index: 30; }
     .nav-btn { background: none; border: none; color: rgba(255,255,255,0.86); display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10px; font-weight: 800; cursor: pointer; }
@@ -145,7 +151,7 @@
 
     .overlay { position: fixed; inset: 0; background: rgba(15,23,42,0.72); display: none; place-items: center; padding: 16px; z-index: 100; }
     .overlay.show { display: grid; }
-    .modal-box { background: #fff; border-radius: 16px; padding: 18px; width: 100%; max-width: 380px; }
+    .modal-box { background: #fff; border-radius: 18px; padding: 18px; width: 100%; max-width: 380px; box-shadow: 0 14px 36px rgba(0,0,0,0.28); }
     input, textarea, select { width: 100%; background: #f9fafb; border: 1px solid #d1d5db; border-radius: 10px; padding: 10px; font-size: 13px; margin-bottom: 9px; color: #111827; }
     .toast { position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%); background: #111827; color: #fff; padding: 8px 16px; border-radius: 999px; font-size: 12px; display: none; z-index: 300; }
   </style>
@@ -169,6 +175,41 @@
       <div style="display:flex;gap:8px;">
         <button class="pill-btn" style="flex:1;padding:10px;" onclick="closeModal()">বাতিল</button>
         <button class="copy-btn" style="flex:1;" onclick="submitAction()">সাবমিট করুন</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="refPopupModal" class="overlay">
+    <div class="modal-box" style="text-align:center;">
+      <div class="popup-badge warn">⚠️ বৈধ রেফার শর্ত পূরণ হয়নি</div>
+      <h3 style="margin-bottom:6px;">উইথড্র বৈধতা প্রয়োজন</h3>
+      <p id="refPopupMsg" style="font-size:13px;color:#374151;line-height:1.55;"></p>
+      <div class="popup-highlight">
+        <div class="info-row"><span>প্রয়োজনীয় বৈধ রেফার</span><b id="refPopupReq">7টি</b></div>
+        <div class="info-row"><span>বর্তমানে আছে</span><b id="refPopupHave">0টি</b></div>
+        <div class="info-row"><span>আরও প্রয়োজন</span><b id="refPopupShort" style="color:var(--red);">7টি</b></div>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="pill-btn" style="flex:1;padding:10px;" onclick="closeRefPopup()">ঠিক আছে</button>
+        <button class="copy-btn" style="flex:1;" onclick="closeRefPopup();switchTab('team');">রেফার লিংক</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="wdConfirmPopup" class="overlay">
+    <div class="modal-box">
+      <div class="popup-badge ok">✅ Withdraw Summary</div>
+      <h3 style="margin-bottom:8px;">উইথড্র কনফার্ম করুন</h3>
+      <div class="popup-highlight">
+        <div class="info-row"><span>মেথড</span><b id="popWdMethod">bKash</b></div>
+        <div class="info-row"><span>নম্বর</span><b id="popWdAccount">-</b></div>
+        <div class="info-row"><span>ফি</span><b id="popWdFee">৳0</b></div>
+        <div class="info-row"><span>মোট কাটবে</span><b id="popWdTotal" style="color:var(--red);">৳0</b></div>
+        <div class="info-row"><span>আপনি পাবেন</span><b id="popWdReceive" style="color:var(--green-dark);">৳0</b></div>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="pill-btn" style="flex:1;padding:10px;" onclick="closeWdConfirmPopup()">বাতিল</button>
+        <button id="popWdSubmitBtn" class="copy-btn" style="flex:1;" onclick="executeWithdrawRequest()">রিকোয়েস্ট পাঠান</button>
       </div>
     </div>
   </div>
@@ -359,9 +400,9 @@
 
           <div class="item-card">
             <div class="info-row"><span>ব্যালেন্স</span><b id="wdFormBalance">৳0.00</b></div>
-            <div class="info-row"><span>উইথড্র পরিমাণ</span><b id="wdFormAmount">৳0</b></div>
             <div class="info-row"><span>ফি</span><b id="wdFormFee">৳0</b></div>
-            <div class="info-row"><span>মোট কাটবে</span><b id="wdFormTotal" style="color:var(--green-dark);">৳0</b></div>
+            <div class="info-row"><span>মোট কাটবে</span><b id="wdFormTotal" style="color:var(--red);">৳0</b></div>
+            <div class="info-row"><span>আপনি পাবেন</span><b id="wdFormReceive" style="color:var(--green-dark);">৳0</b></div>
           </div>
 
           <div class="item-card">
@@ -375,7 +416,7 @@
             <div style="font-size:12.5px;font-weight:800;margin-bottom:6px;">নম্বর</div>
             <input id="wdAccount" placeholder="01XXXXXXXXX" />
 
-            <button type="button" class="copy-btn" onclick="submitWithdraw()">কনফার্ম</button>
+            <button type="button" class="copy-btn" onclick="openWithdrawConfirmPopup()">কনফার্ম</button>
           </div>
         </div>
       </section>
@@ -428,7 +469,7 @@
     ];
     const WD_TIER_MAP = Object.fromEntries(WD_TIERS.map(t => [t.amount, t]));
 
-    let currentModalItem = null, isSpinning = false, selectedWithdrawAmount = 30, selectedWithdrawMethod = "bKash";
+    let currentModalItem = null, isSpinning = false, selectedWithdrawAmount = 30, selectedWithdrawMethod = "bKash", pendingWithdrawAccount = "";
     let userInbox = [], userWithdrawals = [], userReferMembers = [], userValidRefs = 0, userCompletedTasks = 0, userWithdrawTierCounts = {};
     let pendingSyncUntil = 0, activeGame = null, wheelAngle = 0, currentQuiz = null, quizBusy = false;
     const taskLookup = new Map();
@@ -489,7 +530,7 @@
       const el = document.getElementById("toast");
       if (!el) return;
       el.textContent = msg; el.style.display = "block";
-      clearTimeout(window._tt); window._tt = setTimeout(() => { el.style.display = "none"; }, 3200);
+      clearTimeout(window._tt); window._tt = setTimeout(() => { el.style.display = "none"; }, 2800);
     }
 
     function renderWheelLabels() {
@@ -655,38 +696,79 @@
 
       document.getElementById("wdFormTitle").textContent = `💸 ৳${tier.amount} Withdraw`;
       document.getElementById("wdFormBalance").textContent = `৳${Number(db.balances.main || 0).toFixed(2)}`;
-      document.getElementById("wdFormAmount").textContent = `৳${tier.amount}`;
       document.getElementById("wdFormFee").textContent = `৳${tier.fee}`;
       document.getElementById("wdFormTotal").textContent = `৳${totalNeed}`;
+      document.getElementById("wdFormReceive").textContent = `৳${tier.amount}`;
       selectWithdrawMethod(selectedWithdrawMethod);
 
       document.getElementById("walletStepGrid").style.display = "none";
       document.getElementById("walletStepForm").style.display = "block";
     }
 
-    async function submitWithdraw() {
+    function openRefPopup(reqRefs, haveRefs) {
+      const shortRefs = Math.max(0, reqRefs - haveRefs);
+      document.getElementById("refPopupMsg").textContent =
+        `উইথড্র করার জন্য অন্তত ${reqRefs}টি বৈধ রেফার লাগবে। আপনার এখনো ${shortRefs}টি বৈধ রেফার কম আছে।`;
+      document.getElementById("refPopupReq").textContent = `${reqRefs}টি`;
+      document.getElementById("refPopupHave").textContent = `${haveRefs}টি`;
+      document.getElementById("refPopupShort").textContent = `${shortRefs}টি`;
+      document.getElementById("refPopupModal")?.classList.add("show");
+    }
+    function closeRefPopup() { document.getElementById("refPopupModal")?.classList.remove("show"); }
+
+    function closeWdConfirmPopup() { document.getElementById("wdConfirmPopup")?.classList.remove("show"); }
+
+    function openWithdrawConfirmPopup() {
       const db = getStore();
       const reqRefs = Number(db.settings?.requiredValidReferrals ?? 7);
       if (userValidRefs < reqRefs) {
-        const shortRefs = reqRefs - userValidRefs;
-        return toast(`আপনার বৈধ রেফার প্রয়োজন ${reqRefs}টি, বর্তমানে আছে ${userValidRefs}টি, আরও ${shortRefs}টি প্রয়োজন।`);
+        openRefPopup(reqRefs, userValidRefs);
+        return;
       }
 
       const account = (document.getElementById("wdAccount")?.value || "").trim();
       if (!account) return toast("নম্বর দিন!");
+      const tier = WD_TIER_MAP[selectedWithdrawAmount];
+      if (!tier) return;
+
+      const totalNeed = tier.amount + tier.fee;
+      if (Number(db.balances.main || 0) < totalNeed) return toast(`ব্যালেন্স ৳${totalNeed} লাগবে`);
+
+      pendingWithdrawAccount = account;
+      document.getElementById("popWdMethod").textContent = selectedWithdrawMethod;
+      document.getElementById("popWdAccount").textContent = account;
+      document.getElementById("popWdFee").textContent = `৳${tier.fee}`;
+      document.getElementById("popWdTotal").textContent = `৳${totalNeed}`;
+      document.getElementById("popWdReceive").textContent = `৳${tier.amount}`;
+      document.getElementById("wdConfirmPopup")?.classList.add("show");
+    }
+
+    async function executeWithdrawRequest() {
+      const db = getStore();
       const uid = getActiveUserId(db);
+      const btn = document.getElementById("popWdSubmitBtn");
+      if (btn) btn.disabled = true;
       try {
         const res = await fetch(`${API_BASE}/api/withdraw`, {
           method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ userId: uid, method: selectedWithdrawMethod, account, amount: selectedWithdrawAmount })
+          body: JSON.stringify({ userId: uid, method: selectedWithdrawMethod, account: pendingWithdrawAccount, amount: selectedWithdrawAmount })
         });
         const data = await res.json();
-        if (!res.ok || !data?.ok) return toast(data?.error || "ব্যর্থ হয়েছে!");
+        if (!res.ok || !data?.ok) {
+          closeWdConfirmPopup();
+          return toast(data?.error || "ব্যর্থ হয়েছে!");
+        }
+        closeWdConfirmPopup();
         document.getElementById("wdAccount").value = "";
+        pendingWithdrawAccount = "";
         toast("✅ রিকোয়েস্ট পাঠানো হয়েছে!");
         backToWithdrawGrid();
         await syncAppFromServer();
-      } catch (_) { toast("নেটওয়ার্ক সমস্যা!"); }
+      } catch (_) {
+        toast("নেটওয়ার্ক সমস্যা!");
+      } finally {
+        if (btn) btn.disabled = false;
+      }
     }
 
     async function registerStartAppRefer() {
