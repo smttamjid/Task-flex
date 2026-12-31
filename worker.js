@@ -3,19 +3,21 @@ const SPIN_COOLDOWN_MS = 2000;
 
 const REQUIRED_VALID_REFERRALS = 7;
 const VALID_REF_TASK_THRESHOLD = 5;
+const ALLOWED_METHODS = new Set(["bKash", "Nagad", "Mobile Recharge"]);
 
 const WITHDRAW_TIERS = {
-  30:  { fee: 5,  maxCount: 3 },
-  50:  { fee: 5,  maxCount: 3 },
-  100: { fee: 5,  maxCount: 5 },
-  150: { fee: 10, maxCount: null },
-  200: { fee: 10, maxCount: null },
-  300: { fee: 15, maxCount: null },
-  400: { fee: 20, maxCount: null },
-  500: { fee: 25, maxCount: null },
-  700: { fee: 35, maxCount: null },
-  800: { fee: 40, maxCount: null },
-  1000:{ fee: 50, maxCount: null }
+  30:   { fee: 5,  maxCount: 3 },
+  50:   { fee: 5,  maxCount: 3 },
+  100:  { fee: 5,  maxCount: 5 },
+  150:  { fee: 10, maxCount: null },
+  200:  { fee: 10, maxCount: null },
+  250:  { fee: 15, maxCount: null },
+  300:  { fee: 15, maxCount: null },
+  400:  { fee: 20, maxCount: null },
+  500:  { fee: 25, maxCount: null },
+  700:  { fee: 35, maxCount: null },
+  800:  { fee: 40, maxCount: null },
+  1000: { fee: 50, maxCount: null }
 };
 
 export default {
@@ -276,8 +278,8 @@ export default {
         const method = String(body.method || "bKash").trim();
         const account = String(body.account || "").trim();
 
-        if (!uid || !account || !Object.prototype.hasOwnProperty.call(WITHDRAW_TIERS, amount)) {
-          return jsonResponse({ ok: false, error: "অবৈধ উইথড্র পরিমাণ বা নম্বর!" }, 400);
+        if (!uid || !account || !ALLOWED_METHODS.has(method) || !Object.prototype.hasOwnProperty.call(WITHDRAW_TIERS, amount)) {
+          return jsonResponse({ ok: false, error: "অবৈধ উইথড্র পরিমাণ, মেথড বা নম্বর!" }, 400);
         }
 
         const tier = WITHDRAW_TIERS[amount];
@@ -293,7 +295,7 @@ export default {
         if (validRefs < reqValidRefs) {
           return jsonResponse({
             ok: false,
-            error: `উইথড্র করতে অন্তত ${reqValidRefs}টি বৈধ রেফার লাগবে (আপনার আছে ${validRefs}টি)।`
+            error: `অন্তত ${reqValidRefs}টি বৈধ রেফার লাগবে (আপনার আছে ${validRefs}টি)।`
           }, 400);
         }
 
@@ -302,7 +304,7 @@ export default {
         if (tier.maxCount !== null && usedCount >= tier.maxCount) {
           return jsonResponse({
             ok: false,
-            error: `৳${amount} উইথড্র সর্বোচ্চ ${tier.maxCount} বার করা যাবে।`
+            error: `৳${amount} সর্বোচ্চ ${tier.maxCount} বার করা যাবে।`
           }, 400);
         }
 
@@ -311,7 +313,7 @@ export default {
         if (Number(user.balance || 0) < totalDeduct) {
           return jsonResponse({
             ok: false,
-            error: `ব্যালেন্স অপর্যাপ্ত! ৳${amount} উইথড্র ও ৳${fee} ফিসহ মোট ৳${totalDeduct} লাগবে।`
+            error: `ব্যালেন্স অপর্যাপ্ত! মোট ৳${totalDeduct} লাগবে।`
           }, 400);
         }
 
