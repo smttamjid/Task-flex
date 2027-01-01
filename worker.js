@@ -1,9 +1,23 @@
 const ALLOWED_SPIN_REWARDS = new Set([0.2, 0.25, 0.5, 1, 2, 3]);
 const SPIN_COOLDOWN_MS = 2000;
 
-const REQUIRED_VALID_REFERRALS = 7;
-const VALID_REF_TASK_THRESHOLD = 5;
+const DEFAULT_REQUIRED_VALID_REFERRALS = 7;
+const DEFAULT_VALID_REF_TASK_THRESHOLD = 5;
 const ALLOWED_METHODS = new Set(["bKash", "Nagad", "Mobile Recharge"]);
+
+const DEFAULT_TASK_RATES = {
+  tasks: 1,
+  microJobs: 2,
+  ads: 0.5,
+  leaderboard: 10,
+  targetBonus: 5,
+  dailyMission: 2,
+  game: 1,
+  sponsorAds: 1,
+  gmailSell: 15,
+  facebookSell: 20,
+  instagramSell: 20
+};
 
 const WITHDRAW_TIERS = {
   30:   { fee: 5,  maxCount: 3 },
@@ -20,18 +34,6 @@ const WITHDRAW_TIERS = {
   1000: { fee: 50, maxCount: null }
 };
 
-/*
- * ADMIN PAGE LOADER (redirect-loop fix)
- *
- * Cloudflare static assets redirect "/admin.html" -> "/admin" (html_handling).
- * The old code fetched "/admin.html" from ASSETS and returned that redirect
- * straight to the browser, so /admin kept redirecting to /admin forever
- * (ERR_TOO_MANY_REDIRECTS).
- *
- * This loader asks the asset service itself, follows any redirect INSIDE the
- * worker (never sending it to the browser), and only returns a real 200 page.
- * It works with every html_handling mode.
- */
 async function loadAdminAsset(request, url, env) {
   if (!env.ASSETS) return null;
   if (request.method !== "GET" && request.method !== "HEAD") return null;
@@ -108,12 +110,35 @@ export default {
       state.settings = state.settings && typeof state.settings === "object" ? state.settings : {};
       if (typeof state.settings.referBonus !== "number") state.settings.referBonus = 3;
       if (typeof state.settings.withdrawCommissionPct !== "number") state.settings.withdrawCommissionPct = 5;
-      if (typeof state.settings.requiredValidReferrals !== "number") state.settings.requiredValidReferrals = REQUIRED_VALID_REFERRALS;
-      if (typeof state.settings.validRefTaskThreshold !== "number") state.settings.validRefTaskThreshold = VALID_REF_TASK_THRESHOLD;
+      if (typeof state.settings.requiredValidReferrals !== "number") state.settings.requiredValidReferrals = DEFAULT_REQUIRED_VALID_REFERRALS;
+      if (typeof state.settings.validRefTaskThreshold !== "number") state.settings.validRefTaskThreshold = DEFAULT_VALID_REF_TASK_THRESHOLD;
+      state.settings.taskRates = {
+        ...DEFAULT_TASK_RATES,
+        ...(state.settings.taskRates && typeof state.settings.taskRates === "object" ? state.settings.taskRates : {})
+      };
       return state;
     };
 
-    const normalizeUser = (existing, incoming, { allowIncomingBalance = false } = {}) => {
+    const recomputeValidReferrals = (state, threshold) => {
+      const reqTasks = Math.max(1, Number(threshold || DEFAULT_VALID_REF_TASK_THRESHOLD));
+      const userMap = new Map(state.users.map((u) => [String(u.id), u]));
+
+      for (const user of state.users) {
+        const members = Array.isArray(user.referMembers) ? user.referMembers : [];
+        let validCount = 0;
+        user.referMembers = members.map((m) => {
+          const child = userMap.get(String(m.id));
+          const tasks = Math.max(Number(m.completedTasks || 0), Number(child?.completedTasksCount || 0));
+          const valid = tasks >= reqTasks;
+          if (valid) validCount++;
+          return { ...m, completedTasks: tasks, valid };
+        });
+        user.validReferralsCount = validCount;
+        user.referralsCount = Math.max(user.referMembers.length, Number(user.referralsCount || 0));
+      }
+    };
+
+    const normalizeUser = (existing, incoming, { allowIncomingBalance = false, threshold = DEFAULT_VALID_REF_TASK_THRESHOLD } = {}) => {
       const base = existing || {};
       const u = incoming || {};
       const id = String(u.id || base.id || "");
@@ -125,10 +150,10 @@ export default {
         `User ${id}`;
 
       const referMembers = Array.isArray(base.referMembers) ? base.referMembers : [];
-      const referralsCount = referMembers.length || Number(base.referralsCount ?? u.referralsCount ?? 0);
-      const validReferralsCount =
-        referMembers.filter((m) => Number(m.completedTasks || 0) >= VALID_REF_TASK_THRESHOLD).length ||
-        Number(base.validReferralsCount ?? 0);
+      const referralsCount = Math.max(referMembers.length, Number(base.referralsCount ?? u.referralsCount ?? 0));
+      const validReferralsCount = referMembers.length > 0
+        ? referMembers.filter((m) => Number(m.completedTasks || 0) >= threshold).length
+        : Number(base.validReferralsCount ?? 0);
 
       const hasServerBalance = typeof base.balance === "number" && !Number.isNaN(base.balance);
       const balance = hasServerBalance
@@ -146,12 +171,14 @@ export default {
         totalWithdraw: roundMoney(baseBalances.totalWithdraw ?? incomingBalances.totalWithdraw ?? 0)
       };
 
+      const nowIso = new Date().toISOString();
       return {
         ...base,
         ...u,
         id,
         name,
         username: u.username ?? base.username ?? "",
+        createdAt: base.createdAt || nowIso,
         referredBy: String(base.referredBy || u.referredBy || "").trim(),
         referBonusClaimed: Boolean(base.referBonusClaimed ?? false),
         referMembers,
@@ -172,8 +199,8 @@ export default {
       if (!referrerId) return;
       const refIdx = state.users.findIndex((u) => String(u.id) === String(referrerId));
       if (refIdx < 0) return;
-      const refUser = normalizeUser(state.users[refIdx], { id: referrerId });
-      const threshold = Number(state.settings?.validRefTaskThreshold ?? VALID_REF_TASK_THRESHOLD);
+      const threshold = Number(state.settings?.validRefTaskThreshold ?? DEFAULT_VALID_REF_TASK_THRESHOLD);
+      const refUser = normalizeUser(state.users[refIdx], { id: referrerId }, { threshold });
 
       refUser.referMembers = (refUser.referMembers || []).map((m) => {
         if (String(m.id) !== String(childId)) return m;
@@ -188,11 +215,12 @@ export default {
     const applyReferralRegister = (state, uid, referredByRaw, userMeta = {}) => {
       const refBy = String(referredByRaw || "").trim();
       if (!refBy || refBy === uid) return { credited: false };
+      const threshold = Number(state.settings?.validRefTaskThreshold ?? DEFAULT_VALID_REF_TASK_THRESHOLD);
 
       let userIdx = state.users.findIndex((u) => String(u.id) === uid);
       let user = userIdx >= 0
-        ? normalizeUser(state.users[userIdx], userMeta)
-        : normalizeUser(null, { id: uid, ...userMeta }, { allowIncomingBalance: false });
+        ? normalizeUser(state.users[userIdx], userMeta, { threshold })
+        : normalizeUser(null, { id: uid, ...userMeta }, { allowIncomingBalance: false, threshold });
 
       if (user.referredBy || user.referBonusClaimed) {
         if (userIdx >= 0) state.users[userIdx] = user;
@@ -201,11 +229,10 @@ export default {
 
       let refIdx = state.users.findIndex((u) => String(u.id) === refBy);
       let referrer = refIdx >= 0
-        ? normalizeUser(state.users[refIdx], { id: refBy })
-        : normalizeUser(null, { id: refBy, name: `User ${refBy}` });
+        ? normalizeUser(state.users[refIdx], { id: refBy }, { threshold })
+        : normalizeUser(null, { id: refBy, name: `User ${refBy}` }, { threshold });
 
       const bonus = roundMoney(state.settings?.referBonus ?? 3);
-      const threshold = Number(state.settings?.validRefTaskThreshold ?? VALID_REF_TASK_THRESHOLD);
 
       referrer.balance = roundMoney(Number(referrer.balance || 0) + bonus);
       referrer.balances = {
@@ -246,88 +273,10 @@ export default {
       return { credited: true, bonus, referrerId: refBy };
     };
 
-    // ===== Admin page route (fixed: no more ERR_TOO_MANY_REDIRECTS) =====
     const normalizedPath = url.pathname.replace(/\/+$/, "") || "/";
     if (normalizedPath === "/admin" || normalizedPath === "/admin.html") {
       const adminAsset = await loadAdminAsset(request, url, env);
       if (adminAsset) return adminAsset;
-
-      // Fallback: minimal built-in admin page (shown only if admin.html is missing)
-      const adminHtml = `<!DOCTYPE html>
-<html lang="bn">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Task Flex Admin</title>
-  <style>
-    body { font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 16px; }
-    .wrap { max-width: 760px; margin: 0 auto; }
-    .card { background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 16px; margin-bottom: 14px; }
-    input, button { padding: 10px 12px; border-radius: 10px; border: 1px solid #475569; font-size: 14px; }
-    input { background: #0f172a; color: #fff; width: 100%; margin-bottom: 10px; box-sizing: border-box; }
-    button { background: #10b981; color: #052e16; font-weight: 800; cursor: pointer; border: none; }
-    .row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #334155; gap: 8px; flex-wrap: wrap; }
-    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
-    .btn-red { background: #ef4444; color: #fff; }
-  </style>
-</head>
-<body>
-  <div class="wrap">
-    <h2>🛠️ Task Flex Admin Panel</h2>
-    <div class="card">
-      <input id="adminKey" type="password" placeholder="ADMIN_KEY (যদি সেট করা থাকে)" />
-      <button onclick="loadAdmin()">Load Data</button>
-      <span id="statusTxt" style="margin-left:10px;font-size:13px;"></span>
-    </div>
-    <div class="card">
-      <h3>Pending Withdrawals</h3>
-      <div id="wdList">No data</div>
-    </div>
-    <div class="card">
-      <h3>Users</h3>
-      <div id="userList">No data</div>
-    </div>
-  </div>
-  <script>
-    const key = () => document.getElementById("adminKey").value.trim();
-    async function loadAdmin() {
-      const res = await fetch("/api/state", { headers: { "x-admin-key": key() } });
-      const data = await res.json();
-      if (!res.ok) return alert(data.error || "Unauthorized");
-      document.getElementById("statusTxt").textContent = "Loaded (" + (data.users?.length || 0) + " users)";
-      const pending = (data.withdrawals || []).filter(w => w.status === "pending");
-      document.getElementById("wdList").innerHTML = pending.length ? pending.map(w =>
-        '<div class="row"><div><b>৳' + w.amount + '</b> • ' + w.method + ' • ' + w.account + ' (' + w.userId + ')</div>' +
-        '<div><button class="btn-sm" onclick="wdAct(\'' + w.id + '\',\'approve\')">Approve</button> ' +
-        '<button class="btn-sm btn-red" onclick="wdAct(\'' + w.id + '\',\'reject\')">Reject</button></div></div>'
-      ).join("") : "No pending withdrawals";
-      document.getElementById("userList").innerHTML = (data.users || []).slice(0, 50).map(u =>
-        '<div class="row"><div><b>' + (u.name || u.id) + '</b> (ID: ' + u.id + ') • Bal: ৳' + Number(u.balance || 0).toFixed(2) + '</div>' +
-        '<div><button class="btn-sm" onclick="adjBal(\'' + u.id + '\',10)">+৳10</button></div></div>'
-      ).join("");
-    }
-    async function wdAct(id, decision) {
-      await fetch("/api/admin/withdraw-action", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-admin-key": key() },
-        body: JSON.stringify({ id, decision })
-      });
-      loadAdmin();
-    }
-    async function adjBal(userId, amount) {
-      await fetch("/api/admin/user-action", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-admin-key": key() },
-        body: JSON.stringify({ userId, action: "adjust_balance", amount })
-      });
-      loadAdmin();
-    }
-  </script>
-</body>
-</html>`;
-      return new Response(adminHtml, {
-        headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }
-      });
     }
 
     if (!env.TASKFLEX_KV && url.pathname.startsWith("/api/") && url.pathname !== "/api/verify-join") {
@@ -392,6 +341,7 @@ export default {
           main: user.balance,
           totalIncome: roundMoney(Number(user.balances?.totalIncome ?? 0) + reward)
         };
+        user.updatedAt = Date.now();
         if (idx >= 0) state.users[idx] = user;
         else state.users.push(user);
 
@@ -434,7 +384,20 @@ export default {
           ? normalizeUser(state.users[idx], { id: uid })
           : normalizeUser(null, { id: uid, name: body.name || `User ${uid}` });
 
+        const rateKey = String(body.type || "tasks");
+        const rateReward = body.creditRate === true
+          ? roundMoney(state.settings?.taskRates?.[rateKey] ?? 0)
+          : 0;
+
         user.completedTasksCount = Number(user.completedTasksCount || 0) + 1;
+        if (rateReward > 0) {
+          user.balance = roundMoney(Number(user.balance || 0) + rateReward);
+          user.balances = {
+            ...(user.balances || {}),
+            main: user.balance,
+            totalIncome: roundMoney(Number(user.balances?.totalIncome ?? 0) + rateReward)
+          };
+        }
         user.updatedAt = Date.now();
         if (idx >= 0) state.users[idx] = user;
         else state.users.push(user);
@@ -444,7 +407,7 @@ export default {
         }
 
         await saveState(state);
-        return jsonResponse({ ok: true, completedTasksCount: user.completedTasksCount });
+        return jsonResponse({ ok: true, completedTasksCount: user.completedTasksCount, reward: rateReward, balance: user.balance });
       } catch (err) {
         return jsonResponse({ ok: false, error: "Task count failed" }, 400);
       }
@@ -470,7 +433,7 @@ export default {
         const user = normalizeUser(state.users[idx], { id: uid });
         if (user.banned) return jsonResponse({ ok: false, error: "Account banned" }, 403);
 
-        const reqValidRefs = Number(state.settings?.requiredValidReferrals ?? REQUIRED_VALID_REFERRALS);
+        const reqValidRefs = Number(state.settings?.requiredValidReferrals ?? DEFAULT_REQUIRED_VALID_REFERRALS);
         const validRefs = Number(user.validReferralsCount || 0);
         if (validRefs < reqValidRefs) {
           const shortRefs = reqValidRefs - validRefs;
@@ -582,7 +545,7 @@ export default {
         }
 
         const rawReward = Number(body.reward);
-        const safeReward = ALLOWED_SPIN_REWARDS.has(rawReward) ? roundMoney(rawReward) : 0.2;
+        const safeReward = ALLOWED_SPIN_REWARDS.has(rawReward) ? roundMoney(rawReward) : roundMoney(current.settings?.taskRates?.game ?? 0.2);
 
         const user = normalizeUser(existing, {
           id: uid,
@@ -627,6 +590,7 @@ export default {
 
           if (idx >= 0) {
             current.users[idx] = normalizeUser(current.users[idx], safeIncomingUser);
+            current.users[idx].updatedAt = Date.now();
           } else {
             current.users.push(normalizeUser(null, { ...safeIncomingUser, balance: 0 }, { allowIncomingBalance: true }));
           }
@@ -668,10 +632,10 @@ export default {
         const uIdx = state.users.findIndex((u) => String(u.id) === String(wd.userId));
         const msg = {
           id: "msg_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
-          title: decision === "approve" ? "✅ Withdraw Approved" : "❌ Withdraw Rejected",
+          title: decision === "approve" ? "✅ উইথড্র অনুমোদিত হয়েছে" : "❌ উইথড্র বাতিল হয়েছে",
           text: decision === "approve"
-            ? `আপনার ৳${wd.amount} (${wd.method} - ${wd.account}) উইথড্র অনুমোদিত হয়েছে।`
-            : `আপনার ৳${wd.amount} উইথড্র বাতিল হয়েছে এবং ব্যালেন্স ফেরত দেওয়া হয়েছে।${note ? " কারণ: " + note : ""}`,
+            ? `আপনার উইথড্র রিকোয়েস্ট (৳${wd.amount}, ${wd.method} - ${wd.account}) অ্যাপ্রুভ করা হয়েছে। খুব শীঘ্রই টাকা দেওয়া হবে।`
+            : (note || `আপনার ৳${wd.amount} উইথড্র বাতিল হয়েছে এবং ব্যালেন্স ফেরত দেওয়া হয়েছে।`),
           type: decision === "approve" ? "success" : "warning",
           read: false,
           createdAt: new Date().toISOString()
@@ -721,7 +685,17 @@ export default {
         const current = await getState();
         const merged = { ...current };
         if (parsed.settings && typeof parsed.settings === "object") {
-          merged.settings = { ...current.settings, ...parsed.settings };
+          merged.settings = {
+            ...current.settings,
+            ...parsed.settings,
+            taskRates: {
+              ...(current.settings?.taskRates || DEFAULT_TASK_RATES),
+              ...(parsed.settings?.taskRates || {})
+            }
+          };
+          if (typeof parsed.settings.validRefTaskThreshold === "number" && parsed.settings.validRefTaskThreshold > 0) {
+            recomputeValidReferrals(merged, parsed.settings.validRefTaskThreshold);
+          }
         }
         if (Array.isArray(parsed.dailyTasks)) merged.dailyTasks = parsed.dailyTasks;
         if (Array.isArray(parsed.withdrawals)) merged.withdrawals = parsed.withdrawals;
