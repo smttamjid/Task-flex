@@ -6,18 +6,22 @@
 <title>Task Flex Admin</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,"Hind Siliguri",sans-serif}
-body{background:#0f172a;color:#f1f5f9;padding:12px;max-width:760px;margin:0 auto;font-size:14px}
+body{background:#0f172a;color:#f1f5f9;padding:12px;max-width:820px;margin:0 auto;font-size:14px}
 h2{margin:4px 0 12px}h3{margin-bottom:10px;font-size:15px}
-nav{display:flex;gap:6px;overflow-x:auto;margin-bottom:12px}
+nav{display:flex;gap:6px;overflow-x:auto;margin-bottom:12px;padding-bottom:4px}
 button{border:0;border-radius:9px;padding:9px 12px;font-weight:700;cursor:pointer;background:#10b981;color:#052e16;white-space:nowrap}
-button.g{background:#334155;color:#f1f5f9}button.r{background:#ef4444;color:#fff}button.on{background:#10b981;color:#052e16}
+button.g{background:#334155;color:#f1f5f9}button.r{background:#ef4444;color:#fff}button.b{background:#3b82f6;color:#fff}button.on{background:#10b981;color:#052e16}
 input,textarea,select{width:100%;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:9px;padding:10px;margin:4px 0 10px;font-size:14px}
 .card{background:#1e293b;border:1px solid #334155;border-radius:13px;padding:13px;margin-bottom:11px;overflow-wrap:anywhere}
-.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}
 .muted{color:#94a3b8;font-size:12px}
-.stats{display:grid;grid-template-columns:1fr 1fr;gap:9px}.stats .card{margin:0}.stats b{font-size:20px;display:block}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.stats .card{margin:0}.stats b{font-size:20px;display:block;margin-top:4px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
 section{display:none}section.on{display:block}
-#msg{position:fixed;left:12px;right:12px;bottom:12px;background:#f8fafc;color:#0f172a;padding:11px;border-radius:10px;font-weight:700;display:none}
+.modal-bg{position:fixed;inset:0;background:rgba(2,6,23,.78);display:none;align-items:center;justify-content:center;padding:14px;z-index:50}
+.modal-bg.on{display:flex}
+.modal{background:#1e293b;border:1px solid #475569;border-radius:14px;padding:16px;width:100%;max-width:460px}
+#msg{position:fixed;left:12px;right:12px;bottom:12px;background:#f8fafc;color:#0f172a;padding:11px;border-radius:10px;font-weight:700;display:none;z-index:60}
 </style>
 </head>
 <body>
@@ -32,35 +36,43 @@ section{display:none}section.on{display:block}
     <button class="g on" data-tab="home">📊 হোম</button>
     <button class="g" data-tab="wd">💸 উইথড্র</button>
     <button class="g" data-tab="users">👥 ইউজার</button>
-    <button class="g" data-tab="set">⚙️ সেটিংস</button>
     <button class="g" data-tab="tasks">📝 টাস্ক</button>
     <button class="g" data-tab="gift">🎟️ গিফট</button>
-    <button class="g" data-tab="send">📩 মেসেজ</button>
+    <button class="g" data-tab="set">⚙️ সেটিংস</button>
   </nav>
 
-  <section id="home" class="on"><div class="stats" id="stats"></div><div class="row"><button data-act="reload">🔄 রিফ্রেশ</button></div></section>
+  <section id="home" class="on">
+    <div class="stats" id="stats"></div>
+    <div class="row"><button data-act="reload">🔄 রিফ্রেশ</button></div>
+  </section>
 
   <section id="wd">
-    <select id="wdFilter"><option value="pending">Pending</option><option value="approved">Approved</option><option value="rejected">Rejected</option><option value="">সব</option></select>
+    <select id="wdFilter">
+      <option value="pending">Pending</option>
+      <option value="approved">Approved</option>
+      <option value="rejected">Rejected</option>
+      <option value="">সব</option>
+    </select>
     <div id="wdList"></div>
   </section>
 
-  <section id="users"><input id="search" placeholder="নাম, username বা ID দিয়ে খুঁজুন"><div id="userList"></div></section>
-
-  <section id="set"><div class="card">
-    <label>নোটিশ<textarea id="s_notice" rows="3"></textarea></label>
-    <label>ব্র্যান্ডের নাম<input id="s_brandName"></label>
-    <label>সাপোর্ট আইডি<input id="s_supportNumber"></label>
-    <label>রেফার বোনাস (৳)<input id="s_referBonus" type="number" step="0.01" min="0"></label>
-    <label>উইথড্র কমিশন (%)<input id="s_withdrawCommissionPct" type="number" step="0.01" min="0"></label>
-    <label>উইথড্রর জন্য বৈধ রেফার লাগবে<input id="s_requiredValidReferrals" type="number" min="0"></label>
-    <button data-act="saveSettings">সেভ করুন</button>
-  </div></section>
+  <section id="users">
+    <input id="search" placeholder="নাম, username বা ID দিয়ে খুঁজুন">
+    <div id="userList"></div>
+  </section>
 
   <section id="tasks">
-    <div class="muted" style="margin-bottom:8px">এখানে অন্তত একটি টাস্ক সেভ করলে অ্যাপের ডিফল্ট ডেইলি টাস্কের জায়গায় এগুলো দেখাবে।</div>
+    <div class="card">
+      <h3>💰 টাস্ক ও সার্ভিস রিওয়ার্ড সেট করুন</h3>
+      <div class="muted" style="margin-bottom:8px">প্রতিটি কাজের জন্য কত টাকা/রিওয়ার্ড দেবেন তা এখানে বসান।</div>
+      <div class="grid2" id="rateGrid"></div>
+      <button data-act="saveRates">রিওয়ার্ড সেভ করুন</button>
+    </div>
+
+    <div class="muted" style="margin-bottom:8px">কাস্টম ডেইলি টাস্ক (অন্তত ১টি সেভ করলে অ্যাপে দেখাবে):</div>
     <div id="taskList"></div>
-    <div class="card"><h3>নতুন টাস্ক</h3>
+    <div class="card">
+      <h3>নতুন টাস্ক</h3>
       <input id="tTitle" placeholder="টাস্কের নাম">
       <input id="tReward" type="number" step="0.01" min="0" placeholder="রিওয়ার্ড (৳)">
       <input id="tDesc" placeholder="বিবরণ">
@@ -69,7 +81,8 @@ section{display:none}section.on{display:block}
   </section>
 
   <section id="gift">
-    <div class="card"><h3>নতুন গিফট কোড</h3>
+    <div class="card">
+      <h3>নতুন গিফট কোড</h3>
       <input id="gCode" placeholder="কোড, যেমন: EID2027">
       <input id="gReward" type="number" step="0.01" min="0" placeholder="কত টাকা (৳)">
       <input id="gMax" type="number" min="1" placeholder="কতজন নিতে পারবে">
@@ -78,12 +91,31 @@ section{display:none}section.on{display:block}
     <div id="giftList"></div>
   </section>
 
-  <section id="send"><div class="card">
-    <label>কাকে পাঠাবেন (User ID, খালি রাখলে সবাইকে)<input id="mUser"></label>
-    <label>শিরোনাম<input id="mTitle"></label>
-    <label>মেসেজ<textarea id="mText" rows="4"></textarea></label>
-    <button data-act="send">পাঠান</button>
-  </div></section>
+  <section id="set">
+    <div class="card">
+      <label>নোটিশ<textarea id="s_notice" rows="3"></textarea></label>
+      <label>ব্র্যান্ডের নাম<input id="s_brandName"></label>
+      <label>সাপোর্ট আইডি<input id="s_supportNumber"></label>
+      <label>রেফার বোনাস (৳)<input id="s_referBonus" type="number" step="0.01" min="0"></label>
+      <label>উইথড্র কমিশন (%)<input id="s_withdrawCommissionPct" type="number" step="0.01" min="0"></label>
+      <label>বৈধ রেফারের শর্ত (কতটি টাস্ক করলে বৈধ হবে)<input id="s_validRefTaskThreshold" type="number" min="1"></label>
+      <label>উইথড্রর জন্য বৈধ রেফার লাগবে<input id="s_requiredValidReferrals" type="number" min="0"></label>
+      <button data-act="saveSettings">সেভ করুন</button>
+    </div>
+  </section>
+</div>
+
+<div class="modal-bg" id="dmModal">
+  <div class="modal">
+    <h3 id="dmTitle">💬 ইনবক্স মেসেজ</h3>
+    <div class="muted" id="dmSub"></div>
+    <input id="dmSubject" placeholder="শিরোনাম (যেমন: সতর্কবার্তা)" style="margin-top:10px">
+    <textarea id="dmText" rows="4" placeholder="মেসেজ লিখুন..."></textarea>
+    <div class="row">
+      <button id="dmSendBtn">পাঠান</button>
+      <button class="g" id="dmCloseBtn">বন্ধ করুন</button>
+    </div>
+  </div>
 </div>
 <div id="msg"></div>
 
@@ -91,8 +123,21 @@ section{display:none}section.on{display:block}
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const money = (n) => "৳" + Number(n || 0).toFixed(2);
-let state = null, timer;
-let adminKey = "";
+const RATE_FIELDS = [
+  ["tasks", "Tasks (৳)"],
+  ["microJobs", "Micro Jobs (৳)"],
+  ["ads", "Ads (৳)"],
+  ["leaderboard", "Leaderboard (৳)"],
+  ["targetBonus", "Target Bonus (৳)"],
+  ["dailyMission", "Daily Mission (৳)"],
+  ["game", "Game (৳)"],
+  ["sponsorAds", "Sponsor Ads (৳)"],
+  ["gmailSell", "Gmail Sell (৳)"],
+  ["facebookSell", "Facebook Sell (৳)"],
+  ["instagramSell", "Instagram Sell (৳)"]
+];
+
+let state = null, timer, adminKey = "", dmUserId = "";
 try { adminKey = localStorage.getItem("tf_admin_key") || ""; } catch (_) {}
 
 function toast(t) {
@@ -110,24 +155,52 @@ async function api(path, body) {
   return data;
 }
 
+function renderRateInputs() {
+  const rates = state?.settings?.taskRates || {};
+  $("rateGrid").innerHTML = RATE_FIELDS.map(([k, label]) => `
+    <label>${label}<input id="r_${k}" type="number" step="0.01" min="0" value="${esc(rates[k] ?? 0)}"></label>
+  `).join("");
+}
+
 async function load(fillForm) {
   state = await api("/api/state");
   $("login").style.display = "none"; $("app").style.display = "block";
   if (fillForm) {
     const s = state.settings || {};
-    ["notice", "brandName", "supportNumber", "referBonus", "withdrawCommissionPct", "requiredValidReferrals"]
+    ["notice", "brandName", "supportNumber", "referBonus", "withdrawCommissionPct", "validRefTaskThreshold", "requiredValidReferrals"]
       .forEach((k) => ($("s_" + k).value = s[k] ?? ""));
   }
+  renderRateInputs();
   render();
+}
+
+function isSameDay(iso, refDate) {
+  if (!iso) return false;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return false;
+  return d.getUTCFullYear() === refDate.getUTCFullYear() &&
+    d.getUTCMonth() === refDate.getUTCMonth() &&
+    d.getUTCDate() === refDate.getUTCDate();
 }
 
 function render() {
   const w = state.withdrawals || [], u = state.users || [];
+  const now = new Date();
   const sum = (list, f) => list.reduce((a, x) => a + Number(f(x) || 0), 0);
+
+  const todayNewUsers = u.filter((x) => isSameDay(x.createdAt || (x.updatedAt ? new Date(x.updatedAt).toISOString() : ""), now)).length;
+  const todayActiveUsers = u.filter((x) => isSameDay(x.updatedAt ? new Date(x.updatedAt).toISOString() : x.lastActiveAt, now)).length;
+  const todayApproved = w.filter((x) => x.status === "approved" && isSameDay(x.updatedAt || x.createdAt, now));
+  const todayRequests = w.filter((x) => isSameDay(x.createdAt, now));
+
   $("stats").innerHTML = [
     ["মোট ইউজার", u.length],
-    ["Pending উইথড্র", w.filter((x) => x.status === "pending").length],
+    ["আজকের নতুন ইউজার", todayNewUsers],
+    ["আজকের অ্যাক্টিভ মেম্বার", todayActiveUsers],
     ["ইউজারদের মোট ব্যালেন্স", money(sum(u, (x) => x.balance))],
+    ["আজকের এপ্রুভড ব্যালেন্স", money(sum(todayApproved, (x) => x.amount))],
+    ["আজকের রিকোয়েস্ট ব্যালেন্স", money(sum(todayRequests, (x) => x.amount))],
+    ["Pending উইথড্র", w.filter((x) => x.status === "pending").length],
     ["মোট পেমেন্ট (Approved)", money(sum(w.filter((x) => x.status === "approved"), (x) => x.amount))]
   ].map(([a, b]) => `<div class="card"><span class="muted">${a}</span><b>${b}</b></div>`).join("");
 
@@ -140,9 +213,10 @@ function render() {
   const q = $("search").value.trim().toLowerCase();
   $("userList").innerHTML = u.filter((x) => !q || [x.id, x.name, x.username].join(" ").toLowerCase().includes(q)).slice(0, 50).map((x) => `
     <div class="card"><b>${esc(x.name || x.id)}</b> <span class="muted">${esc(x.username)}</span>
-    <div class="muted">ID: ${esc(x.id)} • বৈধ রেফার: ${Number(x.validReferralsCount || 0)} • টাস্ক: ${Number(x.completedTasksCount || 0)}${x.banned ? " • 🚫 Banned" : ""}${x.bannedAds ? " • Ads বন্ধ" : ""}</div>
+    <div class="muted">ID: ${esc(x.id)} • মোট রেফার: ${Number(x.referralsCount || 0)} • বৈধ রেফার: ${Number(x.validReferralsCount || 0)} • টাস্ক: ${Number(x.completedTasksCount || 0)}${x.banned ? " • 🚫 Banned" : ""}${x.bannedAds ? " • Ads বন্ধ" : ""}</div>
     <div>ব্যালেন্স: <b>${money(x.balance)}</b></div>
-    <div class="row" data-id="${esc(x.id)}">
+    <div class="row" data-id="${esc(x.id)}" data-name="${esc(x.name || x.id)}">
+      <button class="b" data-act="dm">💬 ইনবক্স</button>
       <button data-act="adjust_balance">+/- টাকা</button>
       <button class="g" data-act="set_balance">ব্যালেন্স সেট</button>
       <button class="g" data-act="${x.banned ? "unban" : "ban"}">${x.banned ? "Unban" : "Ban"}</button>
@@ -160,13 +234,26 @@ function render() {
     <div class="row"><button class="r" data-act="delGift" data-id="${esc(code)}">মুছুন</button></div></div>`).join("");
 }
 
+function openDm(userId, name) {
+  dmUserId = userId;
+  $("dmTitle").textContent = `💬 ${name} কে ইনবক্স মেসেজ`;
+  $("dmSub").textContent = `User ID: ${userId}`;
+  $("dmSubject").value = "অ্যাডমিন বার্তা";
+  $("dmText").value = "";
+  $("dmModal").classList.add("on");
+}
+
 async function handle(act, el) {
-  const id = el.dataset.id || el.parentElement.dataset.id;
+  const parent = el.parentElement;
+  const id = el.dataset.id || parent?.dataset?.id;
   if (act === "reload") await load(true);
-  else if (act === "approve" || act === "reject") {
+  else if (act === "dm") {
+    openDm(id, parent?.dataset?.name || id);
+    return;
+  } else if (act === "approve" || act === "reject") {
     let note = "";
-    if (act === "approve") { if (!confirm("টাকা পাঠিয়েছেন? Approve করবেন?")) return; }
-    else { note = prompt("বাতিলের কারণ (খালি রাখা যাবে)", ""); if (note === null) return; }
+    if (act === "approve") { if (!confirm("টাকা পাঠিয়েছেন? Approve করবেন? (অটোমেটিক ইনবক্স মেসেজ যাবে)")) return; }
+    else { note = prompt("বাতিলের কারণ লিখুন (এই মেসেজই ইউজারের ইনবক্সে যাবে):", ""); if (note === null) return; }
     await api("/api/admin/withdraw-action", { id, decision: act, note });
   } else if (["adjust_balance", "set_balance", "ban", "unban", "ban_ads", "unban_ads", "delete"].includes(act)) {
     let amount = 0;
@@ -177,10 +264,17 @@ async function handle(act, el) {
       if (!Number.isFinite(amount)) return toast("ইংরেজি সংখ্যা লিখুন");
     } else if (act === "delete" && !confirm("এই ইউজার ডিলিট করবেন?")) return;
     await api("/api/admin/user-action", { userId: id, action: act, amount });
+  } else if (act === "saveRates") {
+    const taskRates = {};
+    for (const [k] of RATE_FIELDS) {
+      const val = Number($("r_" + k)?.value);
+      taskRates[k] = Number.isFinite(val) && val >= 0 ? val : 0;
+    }
+    await api("/api/admin/sync", { settings: { taskRates } });
   } else if (act === "saveSettings") {
     const settings = {};
     ["notice", "brandName", "supportNumber"].forEach((k) => (settings[k] = $("s_" + k).value.trim()));
-    ["referBonus", "withdrawCommissionPct", "requiredValidReferrals"].forEach((k) => {
+    ["referBonus", "withdrawCommissionPct", "validRefTaskThreshold", "requiredValidReferrals"].forEach((k) => {
       if ($("s_" + k).value !== "") settings[k] = Number($("s_" + k).value);
     });
     await api("/api/admin/sync", { settings });
@@ -199,20 +293,29 @@ async function handle(act, el) {
   } else if (act === "delGift") {
     if (!confirm("কোডটি মুছবেন?")) return;
     await api("/api/admin/sync", { giftCodeDelete: id });
-  } else if (act === "send") {
-    const userId = $("mUser").value.trim(), text = $("mText").value.trim();
-    if (!text) return toast("মেসেজ লিখুন");
-    if (!userId && !confirm("সব ইউজারকে পাঠাবেন?")) return;
-    await api("/api/admin/send-message", { target: userId ? "single" : "all", userId, title: $("mTitle").value.trim(), text });
-    $("mText").value = "";
   }
   if (act !== "reload") await load(false);
   toast("✅ হয়ে গেছে");
 }
 
+$("dmCloseBtn").addEventListener("click", () => $("dmModal").classList.remove("on"));
+$("dmSendBtn").addEventListener("click", async () => {
+  const text = $("dmText").value.trim();
+  const title = $("dmSubject").value.trim() || "অ্যাডমিন বার্তা";
+  if (!text) return toast("মেসেজ লিখুন");
+  $("dmSendBtn").disabled = true;
+  try {
+    await api("/api/admin/send-message", { target: "single", userId: dmUserId, title, text, type: "info" });
+    $("dmModal").classList.remove("on");
+    await load(false);
+    toast("✅ ইনবক্সে মেসেজ পাঠানো হয়েছে");
+  } catch (err) { toast("❌ " + err.message); }
+  $("dmSendBtn").disabled = false;
+});
+
 document.addEventListener("click", async (e) => {
   const el = e.target.closest("button");
-  if (!el) return;
+  if (!el || el.id === "dmSendBtn" || el.id === "dmCloseBtn") return;
   if (el.dataset.tab) {
     document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("on", b === el));
     document.querySelectorAll("section").forEach((s) => s.classList.toggle("on", s.id === el.dataset.tab));
