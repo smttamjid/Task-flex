@@ -5,6 +5,11 @@ const DEFAULT_REQUIRED_VALID_REFERRALS = 7;
 const DEFAULT_VALID_REF_TASK_THRESHOLD = 5;
 const ALLOWED_METHODS = new Set(["bKash", "Nagad", "Mobile Recharge"]);
 
+const DEFAULT_JOIN_CHANNELS = [
+  { id: "ch_1", title: "অফিশিয়াল চ্যানেল ১", chatId: "", url: "" },
+  { id: "ch_2", title: "অফিশিয়াল গ্রুপ ২", chatId: "", url: "" }
+];
+
 const DEFAULT_TASK_RATES = {
   tasks: 1,
   microJobs: 2,
@@ -33,6 +38,22 @@ const WITHDRAW_TIERS = {
   800:  { fee: 40, maxCount: null },
   1000: { fee: 50, maxCount: null }
 };
+
+function normalizeJoinChannels(rawList) {
+  const list = Array.isArray(rawList) ? rawList : [];
+  const cleaned = [];
+  for (let i = 0; i < list.length; i++) {
+    const item = list[i];
+    if (!item || typeof item !== "object") continue;
+    const chatId = String(item.chatId || "").trim();
+    const url = String(item.url || "").trim();
+    const title = String(item.title || `চ্যানেল ${i + 1}`).trim();
+    const id = String(item.id || `ch_${i + 1}_${Date.now().toString(36)}`).trim();
+    if (!chatId && !url && list.length > 2) continue;
+    cleaned.push({ id, title, chatId, url });
+  }
+  return cleaned;
+}
 
 async function loadAdminAsset(request, url, env) {
   if (!env.ASSETS) return null;
@@ -112,6 +133,10 @@ export default {
       if (typeof state.settings.withdrawCommissionPct !== "number") state.settings.withdrawCommissionPct = 5;
       if (typeof state.settings.requiredValidReferrals !== "number") state.settings.requiredValidReferrals = DEFAULT_REQUIRED_VALID_REFERRALS;
       if (typeof state.settings.validRefTaskThreshold !== "number") state.settings.validRefTaskThreshold = DEFAULT_VALID_REF_TASK_THRESHOLD;
+      if (typeof state.settings.joinGateEnabled !== "boolean") state.settings.joinGateEnabled = true;
+      state.settings.joinChannels = Array.isArray(state.settings.joinChannels)
+        ? normalizeJoinChannels(state.settings.joinChannels)
+        : DEFAULT_JOIN_CHANNELS.map((c) => ({ ...c }));
       state.settings.taskRates = {
         ...DEFAULT_TASK_RATES,
         ...(state.settings.taskRates && typeof state.settings.taskRates === "object" ? state.settings.taskRates : {})
@@ -693,9 +718,18 @@ export default {
               else delete nextSettings[key];
             }
           }
+          if ("joinGateEnabled" in nextSettings) {
+            nextSettings.joinGateEnabled = Boolean(nextSettings.joinGateEnabled);
+          }
+          if (Array.isArray(nextSettings.joinChannels)) {
+            nextSettings.joinChannels = normalizeJoinChannels(nextSettings.joinChannels);
+          }
           merged.settings = {
             ...current.settings,
             ...nextSettings,
+            joinChannels: Array.isArray(nextSettings.joinChannels)
+              ? nextSettings.joinChannels
+              : (current.settings?.joinChannels || DEFAULT_JOIN_CHANNELS),
             taskRates: {
               ...(current.settings?.taskRates || DEFAULT_TASK_RATES),
               ...(nextSettings?.taskRates || {})
@@ -819,7 +853,12 @@ export default {
         const initData = String(body.initData || "").trim();
         let userId = String(body.userId || "").trim();
         let userSource = "body";
-        const chatIds = Array.isArray(body.chatIds) ? body.chatIds : [];
+        const state = await getState();
+        const configuredChannels = normalizeJoinChannels(state.settings?.joinChannels);
+        const requestedIds = Array.isArray(body.chatIds) ? body.chatIds : [];
+        const chatIds = requestedIds.length > 0
+          ? requestedIds
+          : configuredChannels.map((c) => c.chatId).filter(Boolean);
 
         if (initData) {
           const params = new URLSearchParams(initData);
