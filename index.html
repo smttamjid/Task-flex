@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="bn">
 <head>
@@ -542,7 +541,7 @@
   <script src="store.js"></script>
   <script>
     const API_BASE = "https://task-flex.smttamjid.workers.dev";
-    const VALID_REF_TASK_TARGET = 5;
+    let validRefTaskTarget = 5;
     const WD_TIERS = [
       { amount: 30,   fee: 5,  max: 3 },
       { amount: 50,   fee: 5,  max: 3 },
@@ -595,7 +594,7 @@
       return {
         user: { avatarText, name: fullName, username, tgId, referredBy: "", refLink: `https://t.me/taskflex_bd_bot/app?startapp=${tgId}` },
         balances: { main: 0, refer: 0, totalIncome: 0, totalWithdraw: 0 },
-        settings: { notice: "Task Flex-এ কাজ করে ইনকাম করুন!", brandName: "Task Flex", referBonus: 3, withdrawCommissionPct: 5, requiredValidReferrals: 7, supportNumber: "@taskflex_support" },
+        settings: { notice: "Task Flex-এ কাজ করে ইনকাম করুন!", brandName: "Task Flex", referBonus: 3, withdrawCommissionPct: 5, requiredValidReferrals: 7, validRefTaskThreshold: 5, supportNumber: "@taskflex_support" },
         referrals: { count: 0 },
         dailyTasks: [
           { title: "📺 ভিডিও অ্যাড দেখুন", reward: 0.5, desc: "অ্যাড দেখে প্রুফ দিন।" },
@@ -1047,6 +1046,9 @@
       const setText = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
       const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
 
+      const threshold = Number(s.validRefTaskThreshold ?? validRefTaskTarget);
+      if (Number.isFinite(threshold) && threshold >= 1) validRefTaskTarget = threshold;
+
       const refBonus = Number(s.referBonus ?? 3), commPct = Number(s.withdrawCommissionPct ?? 5);
       setText("topAvatar", u.avatarText || "TB"); setText("pAvatar", u.avatarText || "TB");
       setText("topName", u.name || "TB Tamjid"); setText("pName", u.name || "TB Tamjid");
@@ -1068,11 +1070,11 @@
       const memBox = document.getElementById("refMemberList");
       if (memBox) memBox.innerHTML = userReferMembers.length
         ? userReferMembers.map(m => {
-            const done = Math.min(VALID_REF_TASK_TARGET, Number(m.completedTasks || 0));
-            const isValid = Boolean(m.valid) || done >= VALID_REF_TASK_TARGET;
+            const done = Math.min(validRefTaskTarget, Number(m.completedTasks || 0));
+            const isValid = Boolean(m.valid) || Number(m.completedTasks || 0) >= validRefTaskTarget;
             const statusHtml = isValid
               ? `<span class="ref-valid-badge">✅ বৈধ</span>`
-              : `<span class="ref-prog">${done}/${VALID_REF_TASK_TARGET}</span>`;
+              : `<span class="ref-prog">${done}/${validRefTaskTarget}</span>`;
             return `<div class="info-row"><span><b>${esc(m.name || m.id)}</b></span>${statusHtml}</div>`;
           }).join("")
         : "আপনি এখনো কাউকে রেফার করেননি!";
@@ -1106,7 +1108,12 @@
         }
         if (Array.isArray(data?.withdrawals)) userWithdrawals = data.withdrawals;
         if (Array.isArray(data?.dailyTasks) && data.dailyTasks.length) { current.dailyTasks = data.dailyTasks; saveStore(current); }
-        if (data?.settings) { current.settings = { ...current.settings, ...data.settings }; saveStore(current); }
+        if (data?.settings) {
+          current.settings = { ...current.settings, ...data.settings };
+          const threshold = Number(data.settings.validRefTaskThreshold);
+          if (Number.isFinite(threshold) && threshold >= 1) validRefTaskTarget = threshold;
+          saveStore(current);
+        }
         render(); renderInbox();
       } catch (_) {}
     }
