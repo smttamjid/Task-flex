@@ -17,6 +17,10 @@ input,textarea,select{width:100%;background:#0f172a;color:#fff;border:1px solid 
 .muted{color:#94a3b8;font-size:12px}
 .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.stats .card{margin:0}.stats b{font-size:20px;display:block;margin-top:4px}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.join-slot{background:#0f172a;border:1px solid #334155;border-radius:11px;padding:11px;margin-bottom:10px}
+.join-slot-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+.chk{display:flex;align-items:center;gap:8px;margin:8px 0 12px;font-weight:700}
+.chk input{width:auto;margin:0}
 section{display:none}section.on{display:block}
 .modal-bg{position:fixed;inset:0;background:rgba(2,6,23,.78);display:none;align-items:center;justify-content:center;padding:14px;z-index:50}
 .modal-bg.on{display:flex}
@@ -37,6 +41,7 @@ section{display:none}section.on{display:block}
   <nav>
     <button class="g on" data-tab="home">📊 হোম</button>
     <button class="g" data-tab="wd">💸 উইথড্র</button>
+    <button class="g" data-tab="join">📢 জয়েন / ওপেন জয়েন</button>
     <button class="g" data-tab="users">👥 ইউজার</button>
     <button class="g" data-tab="tasks">📝 টাস্ক</button>
     <button class="g" data-tab="gift">🎟️ গিফট</button>
@@ -66,6 +71,22 @@ section{display:none}section.on{display:block}
       <option value="">সব</option>
     </select>
     <div id="wdList"></div>
+  </section>
+
+  <section id="join">
+    <div class="card">
+      <h3>📢 জয়েন / ওপেন জয়েন (বাধ্যতামূলক চ্যানেল ও গ্রুপ)</h3>
+      <div class="muted" style="margin-bottom:8px">এখানে যে চ্যানেল বা গ্রুপের লিংক ও Chat ID/Username দেবেন, সেগুলোতে জয়েন না করলে ইউজার অ্যাপে ঢুকতে পারবে না। গ্রুপ/চ্যানেল থেকে বের হলে আবার পপআপ আসবে।</div>
+      <label class="chk">
+        <input id="joinGateEnabled" type="checkbox">
+        <span>বাধ্যতামূলক জয়েন ভেরিফিকেশন (Force Join) চালু রাখুন</span>
+      </label>
+      <div id="joinSlots"></div>
+      <div class="row">
+        <button class="b" data-act="addJoinSlot">➕ অ্যাড লিংক</button>
+        <button data-act="saveJoinChannels">💾 জয়েন সেটিংস সেভ করুন</button>
+      </div>
+    </div>
   </section>
 
   <section id="users">
@@ -144,8 +165,12 @@ const RATE_FIELDS = [
   ["facebookSell", "Facebook Sell (৳)"],
   ["instagramSell", "Instagram Sell (৳)"]
 ];
+const DEFAULT_JOIN_SLOTS = [
+  { id: "ch_1", title: "অফিশিয়াল চ্যানেল ১", chatId: "", url: "" },
+  { id: "ch_2", title: "অফিশিয়াল গ্রুপ ২", chatId: "", url: "" }
+];
 
-let state = null, timer, topTimer, adminKey = "", dmUserId = "";
+let state = null, timer, topTimer, adminKey = "", dmUserId = "", joinDraft = [];
 try { adminKey = localStorage.getItem("tf_admin_key") || ""; } catch (_) {}
 
 function showTopPopup(text = "Save Success") {
@@ -178,6 +203,32 @@ function renderRateInputs() {
   `).join("");
 }
 
+function syncJoinDraftFromDom() {
+  const cards = Array.from(document.querySelectorAll(".join-slot"));
+  if (!cards.length) return;
+  joinDraft = cards.map((card, i) => ({
+    id: card.dataset.id || `ch_${i + 1}`,
+    title: card.querySelector(".j-title")?.value.trim() || `চ্যানেল ${i + 1}`,
+    chatId: card.querySelector(".j-chatId")?.value.trim() || "",
+    url: card.querySelector(".j-url")?.value.trim() || ""
+  }));
+}
+
+function renderJoinSlots() {
+  const list = joinDraft.length ? joinDraft : DEFAULT_JOIN_SLOTS;
+  $("joinSlots").innerHTML = list.map((item, i) => `
+    <div class="join-slot" data-id="${esc(item.id || `ch_${i + 1}`)}">
+      <div class="join-slot-head">
+        <b>স্লট #${i + 1}</b>
+        <button class="r" data-act="delJoinSlot" data-index="${i}">🗑️ ডিলিট</button>
+      </div>
+      <label>নাম<input class="j-title" placeholder="যেমন: অফিশিয়াল চ্যানেল" value="${esc(item.title || "")}"></label>
+      <label>Chat ID বা @username<input class="j-chatId" placeholder="যেমন: @mychannel অথবা -1001234567890" value="${esc(item.chatId || "")}"></label>
+      <label>জয়েন লিংক<input class="j-url" placeholder="https://t.me/..." value="${esc(item.url || "")}"></label>
+    </div>
+  `).join("");
+}
+
 async function load(fillForm) {
   state = await api("/api/state");
   $("login").style.display = "none"; $("app").style.display = "block";
@@ -186,6 +237,17 @@ async function load(fillForm) {
     ["notice", "brandName", "supportNumber"].forEach((k) => ($("s_" + k).value = s[k] ?? ""));
     ["referBonus", "withdrawCommissionPct", "validRefTaskThreshold", "requiredValidReferrals"]
       .forEach((k) => ($("wd_" + k).value = s[k] ?? ""));
+    $("joinGateEnabled").checked = s.joinGateEnabled !== false;
+    const rawChannels = Array.isArray(s.joinChannels) ? s.joinChannels : [];
+    joinDraft = rawChannels.length
+      ? rawChannels.map((c, i) => ({
+          id: c.id || `ch_${i + 1}`,
+          title: c.title || `চ্যানেল ${i + 1}`,
+          chatId: c.chatId || "",
+          url: c.url || ""
+        }))
+      : DEFAULT_JOIN_SLOTS.map((c) => ({ ...c }));
+    renderJoinSlots();
   }
   renderRateInputs();
   render();
@@ -264,7 +326,44 @@ async function handle(act, el) {
   const parent = el.parentElement;
   const id = el.dataset.id || parent?.dataset?.id;
   if (act === "reload") await load(true);
-  else if (act === "dm") {
+  else if (act === "addJoinSlot") {
+    syncJoinDraftFromDom();
+    const nextIndex = joinDraft.length + 1;
+    joinDraft.push({ id: `ch_${Date.now().toString(36)}`, title: `চ্যানেল / গ্রুপ ${nextIndex}`, chatId: "", url: "" });
+    renderJoinSlots();
+    toast("➕ নতুন লিংক স্লট যোগ হয়েছে");
+    return;
+  } else if (act === "delJoinSlot") {
+    syncJoinDraftFromDom();
+    const idx = Number(el.dataset.index);
+    if (Number.isInteger(idx) && idx >= 0) {
+      joinDraft.splice(idx, 1);
+      if (!joinDraft.length) joinDraft = DEFAULT_JOIN_SLOTS.map((c) => ({ ...c }));
+      renderJoinSlots();
+      toast("🗑️ স্লট ডিলিট হয়েছে (সেভ চাপুন)");
+    }
+    return;
+  } else if (act === "saveJoinChannels") {
+    syncJoinDraftFromDom();
+    const joinChannels = joinDraft
+      .map((item, i) => ({
+        id: item.id || `ch_${i + 1}`,
+        title: item.title.trim() || `চ্যানেল ${i + 1}`,
+        chatId: item.chatId.trim(),
+        url: item.url.trim()
+      }))
+      .filter((item) => item.chatId || item.url);
+    await api("/api/admin/sync", {
+      settings: {
+        joinGateEnabled: Boolean($("joinGateEnabled").checked),
+        joinChannels
+      }
+    });
+    await load(true);
+    showTopPopup("Save Success");
+    toast("✅ জয়েন সেটিংস সেভ হয়েছে");
+    return;
+  } else if (act === "dm") {
     openDm(id, parent?.dataset?.name || id);
     return;
   } else if (act === "approve" || act === "reject") {
