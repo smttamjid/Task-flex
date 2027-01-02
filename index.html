@@ -15,13 +15,43 @@
     body { background: var(--bg); color: var(--text); padding-bottom: 86px; min-height: 100vh; }
     .app-wrap { max-width: 480px; margin: 0 auto; }
 
-    .gate-overlay { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.85); display: flex; align-items: center; justify-content: center; padding: 18px; z-index: 250; }
+    /* Splash / Loading Screen */
+    .splash-screen {
+      position: fixed; inset: 0; z-index: 400;
+      background: linear-gradient(160deg, #064e3b 0%, #0b8447 55%, #0f172a 100%);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 24px; color: #fff; text-align: center;
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+    .splash-screen.hide { opacity: 0; visibility: hidden; pointer-events: none; }
+    .splash-logo {
+      width: 92px; height: 92px; border-radius: 28px;
+      background: rgba(255,255,255,0.14); border: 2.5px solid rgba(255,255,255,0.65);
+      display: grid; place-items: center; font-size: 34px; font-weight: 900; letter-spacing: 1px;
+      box-shadow: 0 18px 40px rgba(0,0,0,0.32); animation: splashPulse 1.5s ease-in-out infinite;
+    }
+    @keyframes splashPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+    .splash-brand { font-size: 26px; font-weight: 900; margin-top: 16px; text-shadow: 0 4px 14px rgba(0,0,0,0.28); }
+    .splash-sub { font-size: 13px; color: rgba(255,255,255,0.88); margin-top: 6px; }
+    .splash-bar { width: 190px; height: 6px; border-radius: 999px; background: rgba(255,255,255,0.22); overflow: hidden; margin-top: 18px; }
+    .splash-bar::after { content: ""; display: block; width: 55%; height: 100%; border-radius: 999px; background: #fff; animation: splashSlide 1.1s ease-in-out infinite; }
+    @keyframes splashSlide { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }
+
+    .gate-overlay { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.88); display: flex; align-items: center; justify-content: center; padding: 18px; z-index: 250; }
     .gate-overlay.hidden { display: none; }
-    .gate-card { background: #ffffff; border-radius: 22px; padding: 20px; width: 100%; max-width: 390px; text-align: center; box-shadow: 0 12px 32px rgba(0,0,0,0.28); }
+    .gate-card { background: #ffffff; border-radius: 22px; padding: 20px; width: 100%; max-width: 400px; text-align: center; box-shadow: 0 12px 32px rgba(0,0,0,0.32); max-height: 88vh; overflow-y: auto; }
     .gate-badge { display: inline-block; background: var(--green-soft); color: var(--green-dark); font-size: 12px; font-weight: 800; padding: 4px 12px; border-radius: 999px; margin-bottom: 10px; }
     .gate-title { font-size: 18px; font-weight: 900; margin-bottom: 6px; }
-    .gate-sub { font-size: 12.5px; color: #4b5563; line-height: 1.45; margin-bottom: 14px; }
-    .gate-verify-btn { width: 100%; border: none; border-radius: 12px; padding: 12px; background: linear-gradient(135deg, #10b981, #066133); color: #ffffff; font-size: 14px; font-weight: 800; cursor: pointer; margin-top: 6px; box-shadow: 0 6px 16px rgba(11,132,71,0.28); }
+    .gate-sub { font-size: 12.5px; color: #4b5563; line-height: 1.45; margin-bottom: 12px; }
+    .gate-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; text-align: left; }
+    .gate-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px; padding: 10px 12px; }
+    .gate-item-title { font-size: 13px; font-weight: 800; color: #111827; }
+    .gate-item-status { font-size: 11px; font-weight: 800; color: #6b7280; margin-top: 2px; }
+    .gate-item-status.ok { color: #15803d; }
+    .gate-item-status.err { color: #dc2626; }
+    .gate-join-btn { border: none; border-radius: 10px; padding: 8px 12px; background: #0f172a; color: #fff; font-size: 12px; font-weight: 800; cursor: pointer; text-decoration: none; white-space: nowrap; }
+    .gate-verify-btn { width: 100%; border: none; border-radius: 12px; padding: 12px; background: linear-gradient(135deg, #10b981, #066133); color: #ffffff; font-size: 14px; font-weight: 800; cursor: pointer; margin-top: 4px; box-shadow: 0 6px 16px rgba(11,132,71,0.28); }
+    .gate-verify-btn:disabled { opacity: 0.65; cursor: not-allowed; }
 
     .hero-banner {
       position: relative; height: 118px;
@@ -53,17 +83,9 @@
     .slider-track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; scrollbar-width: none; }
     .slider-track::-webkit-scrollbar { display: none; }
     .slide-item {
-      min-width: 100%;
-      aspect-ratio: 1200 / 380;
-      max-height: 152px;
-      scroll-snap-align: start;
-      position: relative;
-      display: flex;
-      align-items: flex-end;
-      padding: 14px;
-      color: #fff;
-      background-size: cover;
-      background-position: center;
+      min-width: 100%; aspect-ratio: 1200 / 380; max-height: 152px; scroll-snap-align: start;
+      position: relative; display: flex; align-items: flex-end; padding: 14px; color: #fff;
+      background-size: cover; background-position: center;
     }
     .slide-overlay { position: relative; z-index: 2; }
     .slide-tag { display: inline-block; background: rgba(255,255,255,0.22); backdrop-filter: blur(6px); padding: 2px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 800; margin-bottom: 4px; }
@@ -189,12 +211,20 @@
 </head>
 <body>
 
+  <div id="splashScreen" class="splash-screen">
+    <div class="splash-logo" id="splashLogo">TF</div>
+    <div class="splash-brand" id="splashBrand">Task Flex</div>
+    <div class="splash-sub">অ্যাপ লোড হচ্ছে, অনুগ্রহ করে অপেক্ষা করুন...</div>
+    <div class="splash-bar"></div>
+  </div>
+
   <div id="joinGate" class="gate-overlay hidden">
     <div class="gate-card">
       <div class="gate-badge">🔒 Join Verification</div>
       <div class="gate-title">চ্যানেল ও গ্রুপে জয়েন করুন</div>
-      <div class="gate-sub">অ্যাপ ব্যবহার করতে চ্যানেল ও গ্রুপে যুক্ত থাকুন।</div>
-      <button id="gateVerifyBtn" class="gate-verify-btn" onclick="completeJoinVerify()">✅ জয়েন করেছি</button>
+      <div class="gate-sub" id="gateSubText">অ্যাপে ঢুকতে নিচের চ্যানেল ও গ্রুপে জয়েন করুন। বের হলে আবার ভেরিফিকেশন পপআপ আসবে।</div>
+      <div id="gateChannelList" class="gate-list"></div>
+      <button id="gateVerifyBtn" class="gate-verify-btn" onclick="completeJoinVerify()">✅ সবগুলোতে জয়েন করেছি — কনফার্ম করুন</button>
     </div>
   </div>
 
@@ -571,6 +601,7 @@
     let currentModalItem = null, isSpinning = false, selectedWithdrawAmount = 30, selectedWithdrawMethod = "bKash", pendingWithdrawAccount = "";
     let userInbox = [], userWithdrawals = [], userReferMembers = [], userValidRefs = 0, userCompletedTasks = 0, userWithdrawTierCounts = {}, serverBanners = [];
     let pendingSyncUntil = 0, activeGame = null, wheelAngle = 0, currentQuiz = null, quizBusy = false, bannerIdx = 0, bannerTimer = null;
+    let joinGateEnabled = true, joinChannels = [], joinStatuses = {}, joinVerified = false, isVerifyingJoin = false;
     const taskLookup = new Map();
 
     const SPIN_SLOTS = [
@@ -594,7 +625,7 @@
       return {
         user: { avatarText, name: fullName, username, tgId, referredBy: "", refLink: `https://t.me/taskflex_bd_bot/app?startapp=${tgId}` },
         balances: { main: 0, refer: 0, totalIncome: 0, totalWithdraw: 0 },
-        settings: { notice: "Task Flex-এ কাজ করে ইনকাম করুন!", brandName: "Task Flex", referBonus: 3, withdrawCommissionPct: 5, requiredValidReferrals: 7, validRefTaskThreshold: 5, supportNumber: "@taskflex_support" },
+        settings: { notice: "Task Flex-এ কাজ করে ইনকাম করুন!", brandName: "Task Flex", referBonus: 3, withdrawCommissionPct: 5, requiredValidReferrals: 7, validRefTaskThreshold: 5, supportNumber: "@taskflex_support", joinGateEnabled: true, joinChannels: [] },
         referrals: { count: 0 },
         dailyTasks: [
           { title: "📺 ভিডিও অ্যাড দেখুন", reward: 0.5, desc: "অ্যাড দেখে প্রুফ দিন।" },
@@ -635,6 +666,125 @@
       if (!el) return;
       el.textContent = msg; el.style.display = "block";
       clearTimeout(window._tt); window._tt = setTimeout(() => { el.style.display = "none"; }, 2800);
+    }
+
+    function hideSplashScreen() {
+      const el = document.getElementById("splashScreen");
+      if (el) el.classList.add("hide");
+    }
+
+    function openChannelLink(url) {
+      if (!url) return toast("লিংক সেট করা নেই");
+      try {
+        if (tgWebApp?.openTelegramLink && url.includes("t.me")) return tgWebApp.openTelegramLink(url);
+      } catch (_) {}
+      window.open(url, "_blank", "noopener,noreferrer");
+    }
+
+    function renderJoinGate() {
+      const gate = document.getElementById("joinGate");
+      const listEl = document.getElementById("gateChannelList");
+      if (!gate || !listEl) return;
+
+      const activeChannels = (joinChannels || []).filter(c => c && (c.chatId || c.url));
+      if (!joinGateEnabled || activeChannels.length === 0) {
+        joinVerified = true;
+        gate.classList.add("hidden");
+        return;
+      }
+
+      listEl.innerHTML = activeChannels.map((ch, i) => {
+        const key = String(ch.chatId || ch.url || i);
+        const st = joinStatuses[key];
+        const isOk = st === true;
+        const isErr = st === false;
+        const statusText = isOk ? "✅ জয়েন সম্পন্ন হয়েছে" : (isErr ? "❌ এখনো জয়েন করেননি" : "⏳ যাচাই প্রয়োজন");
+        const statusCls = isOk ? "ok" : (isErr ? "err" : "");
+        const safeUrl = esc(ch.url || (ch.chatId?.startsWith("@") ? `https://t.me/${ch.chatId.slice(1)}` : ""));
+        return `
+          <div class="gate-item">
+            <div>
+              <div class="gate-item-title">${esc(ch.title || `চ্যানেল ${i + 1}`)}</div>
+              <div class="gate-item-status ${statusCls}">${statusText}</div>
+            </div>
+            <button type="button" class="gate-join-btn" onclick="openChannelLink('${safeUrl}')">জয়েন করুন</button>
+          </div>
+        `;
+      }).join("");
+
+      if (!joinVerified) gate.classList.remove("hidden");
+    }
+
+    async function verifyJoinWithServer(showToastOnFail = false) {
+      const activeChannels = (joinChannels || []).filter(c => c && (c.chatId || c.url));
+      if (!joinGateEnabled || activeChannels.length === 0) {
+        joinVerified = true;
+        renderJoinGate();
+        return true;
+      }
+
+      const db = getStore();
+      const uid = getActiveUserId(db);
+      const chatIds = activeChannels.map(c => c.chatId).filter(Boolean);
+      const btn = document.getElementById("gateVerifyBtn");
+      if (isVerifyingJoin) return joinVerified;
+      isVerifyingJoin = true;
+      if (btn) { btn.disabled = true; btn.textContent = "⏳ যাচাই করা হচ্ছে..."; }
+
+      try {
+        const res = await fetch(`${API_BASE}/api/verify-join`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            userId: uid,
+            initData: tgWebApp?.initData || "",
+            chatIds
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (Array.isArray(data?.results)) {
+          const nextStatuses = {};
+          for (const r of data.results) {
+            nextStatuses[String(r.chatId || "").toLowerCase()] = Boolean(r.joined);
+            nextStatuses[String(r.chatId || "")] = Boolean(r.joined);
+          }
+          joinStatuses = {};
+          activeChannels.forEach((ch, i) => {
+            const key = String(ch.chatId || ch.url || i);
+            const lookup = String(ch.chatId || "").toLowerCase();
+            joinStatuses[key] = Boolean(nextStatuses[lookup] ?? nextStatuses[ch.chatId] ?? false);
+          });
+        }
+
+        const allOk = Boolean(data?.ok) && activeChannels.every((ch, i) => joinStatuses[String(ch.chatId || ch.url || i)] === true);
+        joinVerified = allOk;
+        renderJoinGate();
+
+        if (!allOk && showToastOnFail) {
+          toast("❌ সব চ্যানেল ও গ্রুপে জয়েন করুন!");
+        }
+        return allOk;
+      } catch (_) {
+        if (showToastOnFail) toast("ভেরিফিকেশনে সমস্যা হয়েছে, আবার চেষ্টা করুন");
+        return false;
+      } finally {
+        isVerifyingJoin = false;
+        if (btn) { btn.disabled = false; btn.textContent = "✅ সবগুলোতে জয়েন করেছি — কনফার্ম করুন"; }
+      }
+    }
+
+    async function completeJoinVerify() {
+      const ok = await verifyJoinWithServer(true);
+      if (ok) {
+        document.getElementById("joinGate")?.classList.add("hidden");
+        toast("✅ ভেরিফিকেশন সফল হয়েছে!");
+      }
+    }
+
+    function reopenJoinGate() {
+      joinVerified = false;
+      renderJoinGate();
+      verifyJoinWithServer(false);
     }
 
     function openUpcoming(title) {
@@ -1049,12 +1199,17 @@
       const threshold = Number(s.validRefTaskThreshold ?? validRefTaskTarget);
       if (Number.isFinite(threshold) && threshold >= 1) validRefTaskTarget = threshold;
 
+      const brandName = s.brandName || "Task Flex";
+      const initials = brandName.split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase() || "TF";
+      setText("splashBrand", brandName);
+      setText("splashLogo", initials);
+
       const refBonus = Number(s.referBonus ?? 3), commPct = Number(s.withdrawCommissionPct ?? 5);
       setText("topAvatar", u.avatarText || "TB"); setText("pAvatar", u.avatarText || "TB");
       setText("topName", u.name || "TB Tamjid"); setText("pName", u.name || "TB Tamjid");
       setText("pHandle", `${u.username || ""} • TG ID: ${u.tgId || ""}`);
       setText("topBal", `৳${Number(b.main || 0).toFixed(2)}`);
-      setText("noticeText", s.notice || ""); setText("brandBadge", s.brandName || "Task Flex");
+      setText("noticeText", s.notice || ""); setText("brandBadge", brandName);
       setText("homeRefBonus", `৳${refBonus.toFixed(2)}`); setText("teamRefBonus", `৳${refBonus.toFixed(2)}`);
       setText("teamCommPct", `${commPct}%`); setText("homeTgId", u.tgId || "");
       setVal("homeRefInput", u.refLink || ""); setVal("teamRefInput", u.refLink || "");
@@ -1084,6 +1239,7 @@
       setText("infoRefCount", `${totalRefs} জন`); setText("infoValidRefCount", `${userValidRefs} জন`); setText("infoTasksDone", `${userCompletedTasks} টি`); setText("infoRefBy", u.referredBy || "-");
       renderWithdrawGrid();
       renderWithdrawHistory();
+      renderJoinGate();
     }
 
     async function syncAppFromServer() {
@@ -1112,18 +1268,33 @@
           current.settings = { ...current.settings, ...data.settings };
           const threshold = Number(data.settings.validRefTaskThreshold);
           if (Number.isFinite(threshold) && threshold >= 1) validRefTaskTarget = threshold;
+          joinGateEnabled = data.settings.joinGateEnabled !== false;
+          joinChannels = Array.isArray(data.settings.joinChannels) ? data.settings.joinChannels : [];
           saveStore(current);
         }
         render(); renderInbox();
       } catch (_) {}
     }
 
-    function reopenJoinGate() { document.getElementById("joinGate")?.classList.remove("hidden"); }
-    function completeJoinVerify() { document.getElementById("joinGate")?.classList.add("hidden"); toast("✅"); }
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && joinGateEnabled && joinChannels.length) {
+        verifyJoinWithServer(false);
+      }
+    });
+    window.addEventListener("focus", () => {
+      if (joinGateEnabled && joinChannels.length) verifyJoinWithServer(false);
+    });
 
     renderWheelLabels(); nextQuizQuestion(); render();
-    registerStartAppRefer().then(() => syncAppFromServer());
-    setInterval(syncAppFromServer, 12000);
+    setTimeout(hideSplashScreen, 1100);
+    registerStartAppRefer()
+      .then(() => syncAppFromServer())
+      .then(() => verifyJoinWithServer(false))
+      .finally(() => setTimeout(hideSplashScreen, 400));
+    setInterval(async () => {
+      await syncAppFromServer();
+      if (joinGateEnabled && joinChannels.length) await verifyJoinWithServer(false);
+    }, 12000);
   </script>
 </body>
 </html>
