@@ -49,6 +49,16 @@ section{display:none}section.on{display:block}
   </section>
 
   <section id="wd">
+    <div class="card">
+      <h3>💸 উইথড্র ও রেফার শর্ত কাস্টমাইজেশন</h3>
+      <div class="muted" style="margin-bottom:8px">এখান থেকে পরিবর্তন করে সেভ করলে অ্যাপেও আপডেট হবে।</div>
+      <label>রেফার বোনাস (৳)<input id="wd_referBonus" type="number" step="0.01" min="0"></label>
+      <label>উইথড্র কমিশন (%)<input id="wd_withdrawCommissionPct" type="number" step="0.01" min="0"></label>
+      <label>বৈধ রেফারের শর্ত (কতটি টাস্ক করলে বৈধ হবে)<input id="wd_validRefTaskThreshold" type="number" min="1"></label>
+      <label>উইথড্রর জন্য বৈধ রেফার লাগবে<input id="wd_requiredValidReferrals" type="number" min="0"></label>
+      <button data-act="saveWithdrawRules">💾 উইথড্র ও রেফার শর্ত সেভ করুন</button>
+    </div>
+
     <select id="wdFilter">
       <option value="pending">Pending</option>
       <option value="approved">Approved</option>
@@ -95,19 +105,9 @@ section{display:none}section.on{display:block}
 
   <section id="set">
     <div class="card">
-      <h3>💸 উইথড্র শর্ত কাস্টমাইজেশন</h3>
-      <div class="muted" style="margin-bottom:8px">এখান থেকে পরিবর্তন করে সেভ করলে অ্যাপেও আপডেট হবে।</div>
-      <label>উইথড্র কমিশন (%)<input id="s_withdrawCommissionPct" type="number" step="0.01" min="0"></label>
-      <label>বৈধ রেফারের শর্ত (কতটি টাস্ক করলে বৈধ হবে)<input id="s_validRefTaskThreshold" type="number" min="1"></label>
-      <label>উইথড্রর জন্য বৈধ রেফার লাগবে<input id="s_requiredValidReferrals" type="number" min="0"></label>
-      <button data-act="saveWithdrawRules">💾 উইথড্র শর্ত সেভ করুন</button>
-    </div>
-
-    <div class="card">
       <label>নোটিশ<textarea id="s_notice" rows="3"></textarea></label>
       <label>ব্র্যান্ডের নাম<input id="s_brandName"></label>
       <label>সাপোর্ট আইডি<input id="s_supportNumber"></label>
-      <label>রেফার বোনাস (৳)<input id="s_referBonus" type="number" step="0.01" min="0"></label>
       <button data-act="saveSettings">💾 সেভ করুন</button>
     </div>
   </section>
@@ -183,8 +183,9 @@ async function load(fillForm) {
   $("login").style.display = "none"; $("app").style.display = "block";
   if (fillForm) {
     const s = state.settings || {};
-    ["notice", "brandName", "supportNumber", "referBonus", "withdrawCommissionPct", "validRefTaskThreshold", "requiredValidReferrals"]
-      .forEach((k) => ($("s_" + k).value = s[k] ?? ""));
+    ["notice", "brandName", "supportNumber"].forEach((k) => ($("s_" + k).value = s[k] ?? ""));
+    ["referBonus", "withdrawCommissionPct", "validRefTaskThreshold", "requiredValidReferrals"]
+      .forEach((k) => ($("wd_" + k).value = s[k] ?? ""));
   }
   renderRateInputs();
   render();
@@ -289,20 +290,17 @@ async function handle(act, el) {
     await api("/api/admin/sync", { settings: { taskRates } });
   } else if (act === "saveWithdrawRules") {
     const settings = {};
-    ["withdrawCommissionPct", "validRefTaskThreshold", "requiredValidReferrals"].forEach((k) => {
-      if ($("s_" + k).value !== "") settings[k] = Number($("s_" + k).value);
+    ["referBonus", "withdrawCommissionPct", "validRefTaskThreshold", "requiredValidReferrals"].forEach((k) => {
+      if ($("wd_" + k).value !== "") settings[k] = Number($("wd_" + k).value);
     });
     await api("/api/admin/sync", { settings });
     await load(true);
     showTopPopup("Save Success");
-    toast("✅ উইথড্র শর্ত সেভ হয়েছে");
+    toast("✅ উইথড্র ও রেফার শর্ত সেভ হয়েছে");
     return;
   } else if (act === "saveSettings") {
     const settings = {};
     ["notice", "brandName", "supportNumber"].forEach((k) => (settings[k] = $("s_" + k).value.trim()));
-    ["referBonus", "withdrawCommissionPct", "validRefTaskThreshold", "requiredValidReferrals"].forEach((k) => {
-      if ($("s_" + k).value !== "") settings[k] = Number($("s_" + k).value);
-    });
     await api("/api/admin/sync", { settings });
     await load(true);
     showTopPopup("Save Success");
