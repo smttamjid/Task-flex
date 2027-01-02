@@ -10,6 +10,12 @@ const DEFAULT_JOIN_CHANNELS = [
   { id: "ch_2", title: "অফিশিয়াল গ্রুপ ২", chatId: "", url: "" }
 ];
 
+const DEFAULT_BANNERS = [
+  { title: "Task Flex-এ স্বাগতম", tag: "ফ্রি", image: "" },
+  { title: "প্রতি রেফারে ইনস্ট্যান্ট বোনাস", tag: "রেফার", image: "" },
+  { title: "মিশন, জব ও ডেইলি টাস্ক", tag: "আয়", image: "" }
+];
+
 const DEFAULT_TASK_RATES = {
   tasks: 1,
   microJobs: 2,
@@ -51,6 +57,26 @@ function normalizeJoinChannels(rawList) {
     const id = String(item.id || `ch_${i + 1}_${Date.now().toString(36)}`).trim();
     if (!chatId && !url && list.length > 2) continue;
     cleaned.push({ id, title, chatId, url });
+  }
+  return cleaned;
+}
+
+function normalizeBanners(rawList) {
+  const list = Array.isArray(rawList) ? rawList : [];
+  const cleaned = [];
+  for (let i = 0; i < list.length; i++) {
+    const item = list[i];
+    if (typeof item === "string") {
+      const image = item.trim();
+      if (image) cleaned.push({ title: `ব্যানার ${i + 1}`, tag: "LIVE", image });
+      continue;
+    }
+    if (!item || typeof item !== "object") continue;
+    const image = String(item.image || item.url || "").trim();
+    const title = String(item.title || `ব্যানার ${i + 1}`).trim();
+    const tag = String(item.tag || "OFFER").trim();
+    if (!image && !title) continue;
+    cleaned.push({ title, tag, image });
   }
   return cleaned;
 }
@@ -119,7 +145,7 @@ export default {
 
     const getState = async () => {
       const raw = await env.TASKFLEX_KV.get("taskflex_state");
-      let state = { users: [], withdrawals: [], dailyTasks: [], settings: {}, messages: [], giftCodes: {} };
+      let state = { users: [], withdrawals: [], dailyTasks: [], settings: {}, messages: [], giftCodes: {}, banners: [] };
       if (raw) {
         try { state = { ...state, ...JSON.parse(raw) }; } catch (_) {}
       }
@@ -141,6 +167,14 @@ export default {
         ...DEFAULT_TASK_RATES,
         ...(state.settings.taskRates && typeof state.settings.taskRates === "object" ? state.settings.taskRates : {})
       };
+
+      const rawBanners = Array.isArray(state.banners) && state.banners.length
+        ? state.banners
+        : (Array.isArray(state.settings.banners) ? state.settings.banners : []);
+      const normalizedBanners = normalizeBanners(rawBanners);
+      state.banners = normalizedBanners.length ? normalizedBanners : DEFAULT_BANNERS.map((b) => ({ ...b }));
+      state.settings.banners = state.banners;
+
       return state;
     };
 
@@ -323,6 +357,7 @@ export default {
           withdrawals: myWithdrawals,
           unreadCount: inbox.filter((m) => !m.read).length,
           settings: state.settings,
+          banners: state.banners,
           dailyTasks: state.dailyTasks
         });
       }
@@ -738,6 +773,13 @@ export default {
           if (typeof merged.settings.validRefTaskThreshold === "number" && merged.settings.validRefTaskThreshold > 0) {
             recomputeValidReferrals(merged, merged.settings.validRefTaskThreshold);
           }
+        }
+        if (Array.isArray(parsed.banners)) {
+          merged.banners = normalizeBanners(parsed.banners);
+          merged.settings = { ...merged.settings, banners: merged.banners };
+        } else if (Array.isArray(parsed.settings?.banners)) {
+          merged.banners = normalizeBanners(parsed.settings.banners);
+          merged.settings = { ...merged.settings, banners: merged.banners };
         }
         if (Array.isArray(parsed.dailyTasks)) merged.dailyTasks = parsed.dailyTasks;
         if (Array.isArray(parsed.withdrawals)) merged.withdrawals = parsed.withdrawals;
