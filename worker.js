@@ -685,16 +685,24 @@ export default {
         const current = await getState();
         const merged = { ...current };
         if (parsed.settings && typeof parsed.settings === "object") {
+          const nextSettings = { ...parsed.settings };
+          for (const key of ["referBonus", "withdrawCommissionPct", "validRefTaskThreshold", "requiredValidReferrals"]) {
+            if (key in nextSettings && nextSettings[key] !== "" && nextSettings[key] !== null) {
+              const num = Number(nextSettings[key]);
+              if (Number.isFinite(num) && num >= 0) nextSettings[key] = num;
+              else delete nextSettings[key];
+            }
+          }
           merged.settings = {
             ...current.settings,
-            ...parsed.settings,
+            ...nextSettings,
             taskRates: {
               ...(current.settings?.taskRates || DEFAULT_TASK_RATES),
-              ...(parsed.settings?.taskRates || {})
+              ...(nextSettings?.taskRates || {})
             }
           };
-          if (typeof parsed.settings.validRefTaskThreshold === "number" && parsed.settings.validRefTaskThreshold > 0) {
-            recomputeValidReferrals(merged, parsed.settings.validRefTaskThreshold);
+          if (typeof merged.settings.validRefTaskThreshold === "number" && merged.settings.validRefTaskThreshold > 0) {
+            recomputeValidReferrals(merged, merged.settings.validRefTaskThreshold);
           }
         }
         if (Array.isArray(parsed.dailyTasks)) merged.dailyTasks = parsed.dailyTasks;
