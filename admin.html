@@ -19,6 +19,7 @@ input,textarea,select{width:100%;background:#0f172a;color:#fff;border:1px solid 
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
 .join-slot{background:#0f172a;border:1px solid #334155;border-radius:11px;padding:11px;margin-bottom:10px}
 .join-slot-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+.banner-thumb{width:100%;max-height:110px;object-fit:cover;border-radius:9px;border:1px solid #334155;margin:6px 0 4px;background:#020617}
 .chk{display:flex;align-items:center;gap:8px;margin:8px 0 12px;font-weight:700}
 .chk input{width:auto;margin:0}
 section{display:none}section.on{display:block}
@@ -42,6 +43,7 @@ section{display:none}section.on{display:block}
     <button class="g on" data-tab="home">📊 হোম</button>
     <button class="g" data-tab="wd">💸 উইথড্র</button>
     <button class="g" data-tab="join">📢 জয়েন / ওপেন জয়েন</button>
+    <button class="g" data-tab="banners">🖼️ ব্যানার</button>
     <button class="g" data-tab="users">👥 ইউজার</button>
     <button class="g" data-tab="tasks">📝 টাস্ক</button>
     <button class="g" data-tab="gift">🎟️ গিফট</button>
@@ -85,6 +87,18 @@ section{display:none}section.on{display:block}
       <div class="row">
         <button class="b" data-act="addJoinSlot">➕ অ্যাড লিংক</button>
         <button data-act="saveJoinChannels">💾 জয়েন সেটিংস সেভ করুন</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="banners">
+    <div class="card">
+      <h3>🖼️ হোম পেজ ব্যানার স্লাইডার</h3>
+      <div class="muted" style="margin-bottom:8px">যেকোনো সংখ্যক ব্যানার অ্যাড বা ডিলিট করতে পারবেন। ছবির ডিরেক্ট লিংক (URL) দিলে বটের হোম পেজে ওই ছবিই দেখাবে।</div>
+      <div id="bannerSlots"></div>
+      <div class="row">
+        <button class="b" data-act="addBannerSlot">➕ নতুন ব্যানার অ্যাড</button>
+        <button data-act="saveBanners">💾 ব্যানার সেভ করুন</button>
       </div>
     </div>
   </section>
@@ -169,8 +183,13 @@ const DEFAULT_JOIN_SLOTS = [
   { id: "ch_1", title: "অফিশিয়াল চ্যানেল ১", chatId: "", url: "" },
   { id: "ch_2", title: "অফিশিয়াল গ্রুপ ২", chatId: "", url: "" }
 ];
+const DEFAULT_BANNER_SLOTS = [
+  { title: "Task Flex-এ স্বাগতম", tag: "ফ্রি", image: "" },
+  { title: "প্রতি রেফারে ইনস্ট্যান্ট বোনাস", tag: "রেফার", image: "" },
+  { title: "মিশন, জব ও ডেইলি টাস্ক", tag: "আয়", image: "" }
+];
 
-let state = null, timer, topTimer, adminKey = "", dmUserId = "", joinDraft = [];
+let state = null, timer, topTimer, adminKey = "", dmUserId = "", joinDraft = [], bannerDraft = [];
 try { adminKey = localStorage.getItem("tf_admin_key") || ""; } catch (_) {}
 
 function showTopPopup(text = "Save Success") {
@@ -229,6 +248,36 @@ function renderJoinSlots() {
   `).join("");
 }
 
+function syncBannerDraftFromDom() {
+  const cards = Array.from(document.querySelectorAll(".banner-slot"));
+  if (!cards.length) return;
+  bannerDraft = cards.map((card, i) => ({
+    title: card.querySelector(".b-title")?.value.trim() || `ব্যানার ${i + 1}`,
+    tag: card.querySelector(".b-tag")?.value.trim() || "OFFER",
+    image: card.querySelector(".b-image")?.value.trim() || ""
+  }));
+}
+
+function renderBannerSlots() {
+  const list = bannerDraft.length ? bannerDraft : DEFAULT_BANNER_SLOTS;
+  $("bannerSlots").innerHTML = list.map((item, i) => {
+    const img = (item.image || "").trim();
+    const preview = img ? `<img class="banner-thumb" src="${esc(img)}" alt="preview">` : "";
+    return `
+      <div class="join-slot banner-slot">
+        <div class="join-slot-head">
+          <b>ব্যানার #${i + 1}</b>
+          <button class="r" data-act="delBannerSlot" data-index="${i}">🗑️ ডিলিট</button>
+        </div>
+        <label>টাইটেল<input class="b-title" placeholder="যেমন: Mega Offer" value="${esc(item.title || "")}"></label>
+        <label>ট্যাগ<input class="b-tag" placeholder="যেমন: LIVE / OFFER" value="${esc(item.tag || "")}"></label>
+        <label>ছবির লিংক (Direct Image URL)<input class="b-image" placeholder="https://..." value="${esc(img)}"></label>
+        ${preview}
+      </div>
+    `;
+  }).join("");
+}
+
 async function load(fillForm) {
   state = await api("/api/state");
   $("login").style.display = "none"; $("app").style.display = "block";
@@ -248,6 +297,16 @@ async function load(fillForm) {
         }))
       : DEFAULT_JOIN_SLOTS.map((c) => ({ ...c }));
     renderJoinSlots();
+
+    const rawBanners = Array.isArray(state.banners) && state.banners.length
+      ? state.banners
+      : (Array.isArray(s.banners) ? s.banners : []);
+    bannerDraft = rawBanners.length
+      ? rawBanners.map((b, i) => typeof b === "string"
+          ? { title: `ব্যানার ${i + 1}`, tag: "LIVE", image: b }
+          : { title: b.title || `ব্যানার ${i + 1}`, tag: b.tag || "LIVE", image: b.image || b.url || "" })
+      : DEFAULT_BANNER_SLOTS.map((b) => ({ ...b }));
+    renderBannerSlots();
   }
   renderRateInputs();
   render();
@@ -362,6 +421,36 @@ async function handle(act, el) {
     await load(true);
     showTopPopup("Save Success");
     toast("✅ জয়েন সেটিংস সেভ হয়েছে");
+    return;
+  } else if (act === "addBannerSlot") {
+    syncBannerDraftFromDom();
+    const nextIndex = bannerDraft.length + 1;
+    bannerDraft.push({ title: `ব্যানার ${nextIndex}`, tag: "OFFER", image: "" });
+    renderBannerSlots();
+    toast("➕ নতুন ব্যানার স্লট যোগ হয়েছে");
+    return;
+  } else if (act === "delBannerSlot") {
+    syncBannerDraftFromDom();
+    const idx = Number(el.dataset.index);
+    if (Number.isInteger(idx) && idx >= 0) {
+      bannerDraft.splice(idx, 1);
+      renderBannerSlots();
+      toast("🗑️ ব্যানার ডিলিট হয়েছে (সেভ চাপুন)");
+    }
+    return;
+  } else if (act === "saveBanners") {
+    syncBannerDraftFromDom();
+    const banners = bannerDraft
+      .map((item, i) => ({
+        title: item.title.trim() || `ব্যানার ${i + 1}`,
+        tag: item.tag.trim() || "OFFER",
+        image: item.image.trim()
+      }))
+      .filter((item) => item.image || item.title);
+    await api("/api/admin/sync", { banners, settings: { banners } });
+    await load(true);
+    showTopPopup("Save Success");
+    toast("✅ ব্যানার সেভ হয়েছে");
     return;
   } else if (act === "dm") {
     openDm(id, parent?.dataset?.name || id);
